@@ -1,0 +1,28 @@
+rules_version = '2';
+// Unser Zuhause: Jeder Haushalt sieht nur seine eigenen Daten.
+// Zum Haushalt gehört, wessen bestätigte E-Mail-Adresse im Haushalt eingetragen ist.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function myEmail() { return request.auth.token.email.lower(); }
+    function isMember(hid) {
+      return signedIn() && myEmail() in get(/databases/$(database)/documents/haushalte/$(hid)).data.emails;
+    }
+    function validHome(d) {
+      return d.keys().hasOnly(['owner', 'emails', 'at']) && d.emails is list && d.emails.size() >= 1
+        && d.emails.size() <= 2 && myEmail() in d.emails;
+    }
+
+    match /haushalte/{hid} {
+      allow get, list: if signedIn() && myEmail() in resource.data.emails;
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid && validHome(request.resource.data);
+      allow update: if signedIn() && resource.data.owner == request.auth.uid
+        && request.resource.data.owner == resource.data.owner && validHome(request.resource.data);
+      allow delete: if false;
+
+      match /{document=**} {
+        allow read, write: if isMember(hid);
+      }
+    }
+  }
+}

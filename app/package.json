@@ -1,0 +1,16 @@
+{
+  "name": "unser-zuhause-app",
+  "private": true,
+  "description": "Anbindung des Planers an Firebase, Gemini und Google Kalender",
+  "scripts": {
+    "build": "cd .. && python3 build.py app",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-zuhause"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "firebase": "^13.5.1"
+  },
+  "devDependencies": {
+    "firebase-tools": "^14.27.0"
+  }
+}

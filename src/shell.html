@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F6B70">
+<title>Unser Zuhause</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body class="tab-heute">
+<header class="band"><div class="wrap">
+  <div class="btop">
+    <div><h1 class="hello" id="hello">Hallo!</h1><p class="sub" id="subline">Einen Moment …</p></div>
+    <button class="gear" type="button" data-act="settings" aria-label="Einstellungen" data-icon="sliders"></button>
+  </div>
+  <div class="prog" id="prog">
+    <div class="prog-top"><p class="prog-n"><b id="pg-done">0</b> von <b id="pg-all">0</b> erledigt</p><span class="prog-pct" id="pg-pct">–</span></div>
+    <div class="track" id="pg-track"><div class="rail"></div><div class="fill" id="pg-fill"></div><div class="sun"></div><div class="bowl" data-icon="bowl"></div><div class="cat" id="pg-cat"></div></div>
+    <p class="prog-mood" id="pg-mood"></p>
+  </div>
+</div></header>
+
+<main class="wrap" id="main">
+  <div id="topnote"></div>
+  <section class="view" id="v-heute">
+    <form class="quick needs-write" id="qa-task" autocomplete="off">
+      <label class="sr" for="qa-in">Neue Aufgabe</label>
+      <input id="qa-in" enterkeyhint="done" placeholder="Neue Aufgabe …">
+      <button class="iconbtn" type="submit" aria-label="Aufgabe anlegen" data-icon="plus"></button>
+    </form>
+    <p class="qprev" id="qa-prev" aria-live="polite"><span class="tip">Tipp: „Fenster putzen am Samstag um 10 Uhr Isabell“ versteht der Planer.</span></p>
+    <div id="heute-dyn"></div>
+  </section>
+
+  <section class="view" id="v-kal" hidden><div id="kal-dyn"></div></section>
+
+  <section class="view" id="v-einkauf" hidden>
+    <div id="shop-head"></div>
+    <form class="quick needs-write" id="qa-shop" autocomplete="off">
+      <label class="sr" for="shop-in">Artikel hinzufügen</label>
+      <input id="shop-in" enterkeyhint="done" placeholder="Was fehlt? z. B. „2 Milch“">
+      <button class="iconbtn" type="submit" aria-label="Hinzufügen" data-icon="plus"></button>
+    </form>
+    <div id="shop-sugg"></div>
+    <div id="shop-list"></div>
+    <div id="shop-tiles"></div>
+  </section>
+
+  <section class="view" id="v-essen" hidden>
+    <div class="seg segwide" id="essen-seg" role="group" aria-label="Ansicht"><button type="button" data-v="plan" aria-pressed="true">Wochenplan</button><button type="button" data-v="rezepte" aria-pressed="false">Rezepte</button></div>
+    <div id="essen-search" hidden><div class="quick"><label class="sr" for="rec-q">Rezepte suchen</label><input id="rec-q" type="search" placeholder="Rezept oder Zutat suchen"><button class="iconbtn needs-write" type="button" data-act="newrecipe" aria-label="Neues Rezept" data-icon="plus"></button></div>
+      <div class="catbar" id="rec-cats" role="group" aria-label="Kategorien"></div>
+      <div class="fchips"><button type="button" class="fchip" id="f-have" aria-pressed="false">Was ist noch da?</button><button type="button" class="fchip" id="f-rnd" aria-pressed="false"><span data-icon="shuffle"></span>Zufällig</button><button type="button" class="fchip ico" id="f-remix" aria-label="Neu mischen" title="Neu mischen" hidden><span data-icon="sync"></span></button></div>
+      <div class="havebox" id="have-box" hidden>
+        <form class="quick" id="have-form" autocomplete="off"><label class="sr" for="have-in">Zutat, die noch da ist</label><input id="have-in" placeholder="Was habt ihr noch da?" enterkeyhint="done"><button class="iconbtn" type="submit" aria-label="Zutat hinzufügen" data-icon="plus"></button></form>
+        <div id="have-dyn"></div>
+      </div>
+    </div>
+    <div id="essen-dyn"></div>
+  </section>
+
+  <section class="view" id="v-mehr" hidden>
+    <div id="mehr-top"></div>
+    <form class="quick needs-write" id="qa-pin" autocomplete="off" hidden>
+      <label class="sr" for="pin-in">Neuer Zettel</label>
+      <input id="pin-in" enterkeyhint="send" maxlength="2000" placeholder="Neuer Zettel für euch beide …">
+      <button class="iconbtn" type="submit" aria-label="Anpinnen" data-icon="pin"></button>
+    </form>
+    <form class="quick needs-write" id="qa-stock" autocomplete="off" hidden>
+      <label class="sr" for="stock-in">In den Vorrat</label>
+      <input id="stock-in" enterkeyhint="done" maxlength="80" placeholder="Was ist da? z. B. „2 Milch“">
+      <button class="iconbtn" type="submit" aria-label="In den Vorrat" data-icon="plus"></button>
+    </form>
+    <div id="mehr-dyn"></div>
+  </section>
+</main>
+
+<button class="fab needs-write" id="fab" type="button" aria-label="Neu anlegen" data-icon="plus"></button>
+<nav class="tabbar" aria-label="Bereiche"><div class="in">
+  <button type="button" data-tab="heute" aria-current="page"><span class="ic" data-icon="paw"></span>Aufgaben</button>
+  <button type="button" data-tab="kal" aria-current="false"><span class="ic" data-icon="cal"></span>Kalender</button>
+  <button type="button" data-tab="einkauf" aria-current="false"><span class="ic" data-icon="bag"></span>Einkauf</button>
+  <button type="button" data-tab="essen" aria-current="false"><span class="ic" data-icon="pot"></span>Essen</button>
+  <button type="button" data-tab="geld" aria-current="false"><span class="ic" data-icon="euro"></span>Finanzen</button>
+  <button type="button" data-tab="mehr" aria-current="false"><span class="ic" data-icon="more"></span><span class="tbadge" id="mehr-badge" hidden></span>Mehr</button>
+</div></nav>
+
+<div class="sheetwrap" id="sheetwrap" hidden>
+  <div class="scrim" data-act="closesheet"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-h"><h2 id="sheet-title"></h2><button class="x" type="button" data-act="closesheet" aria-label="Schließen">×</button></div>
+    <div id="sheet-body"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="react" id="react" aria-live="polite"></div>
+<script>
+/*__JS__*/
+</script>
+</body>
+</html>

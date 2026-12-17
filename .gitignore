@@ -1,0 +1,11 @@
+node_modules/
+/index.html
+/test/
+/seed.json
+/seed.py
+/export/
+/tools/
+/data/
+/abfuhr_*.json
+/dist/
+*.log

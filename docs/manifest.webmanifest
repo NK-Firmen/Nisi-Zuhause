@@ -1,0 +1,17 @@
+{
+  "name": "Unser Zuhause",
+  "short_name": "Zuhause",
+  "description": "Gemeinsamer Planer für Aufgaben, Einkauf, Essen, Vorrat und Finanzen",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF7EC",
+  "theme_color": "#1F6B70",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
