@@ -55,9 +55,16 @@ const ACT = {
   openpay: el => paySheet(el.dataset.id),
   budget: () => budgetSheet(),
   readpending: () => readPending(),
-  dalist: () => daListSheet(),
-  danew: () => daSheet(null),
+  dalist: el => daListSheet(el.dataset.k || null),
+  danew: el => daSheet(null, el.dataset.k || null),
   openda: el => daSheet(el.dataset.id),
+  konto: el => { S.konto = el.dataset.id || null; S.kMore = 0; schedule(); },
+  kontonew: () => kontoSheet(null),
+  kontoedit: el => kontoSheet(el.dataset.id),
+  einnew: el => einSheet(null, el.dataset.id),
+  openein: el => einSheet(el.dataset.id),
+  kexp: el => expSheet(null, { konto: el.dataset.id }),
+  kmore: () => { S.kMore = (S.kMore || 0) + 40; schedule(); },
   gprev: () => { S.gMonth = addMonths((S.gMonth || today().slice(0, 7)) + '-01', -1).slice(0, 7); schedule(); },
   gnext: () => { S.gMonth = addMonths((S.gMonth || today().slice(0, 7)) + '-01', 1).slice(0, 7); schedule(); },
   opencon: el => conSheet(el.dataset.id),
@@ -96,7 +103,7 @@ function wireStatic() {
   $('#fab').onclick = () => {
     if (S.tab === 'heute') taskSheet(null); else if (S.tab === 'kal') eventSheet(null, S.calDay);
     else if (S.tab === 'essen') { if (S.essen === 'plan') mealSheet(today()); else recipeForm(null); }
-    else if (S.sub === 'geld') expSheet(null); else if (S.sub === 'vertraege') conSheet(null); else if (S.sub === 'listen') newListFrom('');
+    else if (S.sub === 'geld') expSheet(null, kontoOf(S.konto) ? { konto: S.konto } : null); else if (S.sub === 'vertraege') conSheet(null); else if (S.sub === 'listen') newListFrom('');
   };
   $('#qa-stock').addEventListener('submit', async ev => { ev.preventDefault(); const i = $('#stock-in'); const v = i.value.trim(); if (!v || S.readOnly) return; i.value = ''; await stockAddText(v); });
   $('#have-dyn').addEventListener('change', ev => { if (ev.target && ev.target.id === 'have-stock') { S.stockOn = ev.target.checked; saveRecFilter(); renderRecipes(); } });
@@ -151,7 +158,7 @@ function subscribeAll() {
   subCol('waste', db.collection('waste'));
   subCol('stores', db.collection('stores'));
   subDoc('outbox', 'sync/outbox'); subDoc('wsync', 'sync/waste'); subDoc('sstate', 'sync/state');
-  subCol('money', db.collection('money')); subCol('contracts', db.collection('contracts'));
+  subCol('money', db.collection('money')); subCol('konten', db.collection('konten')); subCol('contracts', db.collection('contracts'));
   subCol('pins', db.collection('pins')); subCol('lists', db.collection('lists'));
   subCol('stock', db.collection('stock'));
   subDoc('budget', 'config/budget'); subDoc('quick', 'config/quick');

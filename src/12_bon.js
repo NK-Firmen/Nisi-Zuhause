@@ -155,7 +155,7 @@ ${skipped ? `<p class="hint">${skipped === 1 ? 'Eine Position wie Pfand oder Rab
 /* Ausgelesene Belege, die noch nicht im Vorrat sind (letzte 60 Tage) */
 function bonPending() {
   const lim = addDays(today(), -60);
-  return S.money.filter(x => x.kind === 'exp' && Array.isArray(x.items) && x.items.length && !x.stk && String(x.day || '') >= lim)
+  return S.money.filter(x => x.kind === 'exp' && !kOf(x) && Array.isArray(x.items) && x.items.length && !x.stk && String(x.day || '') >= lim)
     .sort((a, b) => String(b.day || '').localeCompare(String(a.day || '')));
 }
 function bonPickSheet() {

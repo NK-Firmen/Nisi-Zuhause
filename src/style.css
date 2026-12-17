@@ -513,3 +513,46 @@ body.toasting .fab{transform:translateY(-64px)}
 .daprev p{margin:0;font-weight:700;font-size:14.5px;line-height:1.45}
 .daprev p+p{margin-top:4px;color:var(--muted);font-weight:600}
 .field small.opt{font-weight:600;color:var(--muted);font-size:13px;margin-left:4px}
+/* Konten */
+.kbar{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 14px}
+.kchip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-weight:800;font-size:14.5px;color:var(--ink);white-space:nowrap;max-width:100%}
+.kchip span{overflow:hidden;text-overflow:ellipsis}
+.kchip i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.kchip[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.kchip[aria-pressed=true] i{box-shadow:0 0 0 2px #fff}
+.kchip.kadd{width:44px;padding:0;justify-content:center;border-style:dashed;background:transparent;color:var(--teal2)}
+.kchip.kadd svg{width:18px;height:18px}
+.kgoal,.kcard{margin-top:12px}
+.kbar+.kgoal,.kbar+.kcard{margin-top:0}
+.khead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-height:22px}
+.khead .iconbtn.alt{width:42px;height:42px;margin:-6px -6px -14px 0}
+.khead .iconbtn svg{width:21px;height:21px}
+.kstand{margin:2px 0 0;font-size:34px;font-weight:900;line-height:1.1;letter-spacing:-.01em;color:color-mix(in srgb,var(--c) 75%,#000)}
+.kstand.neg{color:var(--danger)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .kstand:not(.neg){color:var(--ink)}}
+:root[data-theme=dark] .kstand:not(.neg){color:var(--ink)}
+.kfrom{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.kfrom div{background:var(--card2);border-radius:14px;padding:9px 12px}
+.kfrom small{display:block;color:var(--muted);font-weight:700;font-size:13px;line-height:1.3}
+.kfrom b{display:block;font-weight:900;font-size:17px;margin-top:2px;white-space:nowrap}
+.kact{margin-top:12px}
+.kprog{display:block;height:12px;border-radius:99px;background:var(--card2);overflow:hidden;margin-top:10px}
+.kprog span{display:block;height:100%;border-radius:99px;background:var(--c);min-width:4px}
+.kgl{display:flex;justify-content:space-between;gap:10px;margin-top:6px;color:var(--muted);font-weight:700;font-size:14px}
+.knote{margin:12px 0 0}
+.mrow .ma.kin{color:var(--teal)}
+.kcols{display:flex;flex-wrap:wrap;gap:12px}
+.kcols button{width:42px;height:42px;border-radius:50%;border:3px solid var(--bg);background:var(--c);box-shadow:0 0 0 2px var(--line);padding:0}
+.kcols button[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.row2.one{grid-template-columns:minmax(0,1fr)}
+.ktags{display:flex;flex-wrap:wrap;gap:6px}
+.ktag{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 4px 0 11px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800;font-size:14.5px}
+.ktag i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.ktag button{width:32px;height:32px;border:0;border-radius:9px;background:var(--card2);color:var(--muted);display:grid;place-items:center;padding:0}
+.ktag button svg{width:14px;height:14px}
+.kadd2{display:flex;gap:8px;margin-top:8px}
+.kadd2 input{flex:1}
+.kadd2 .chipbtn{flex:none;min-height:50px}
+.kdel{margin-top:14px}
+.kdel p{margin:0 0 10px}
+.kdel .btn{width:100%}

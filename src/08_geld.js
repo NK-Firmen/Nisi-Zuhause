@@ -35,12 +35,13 @@ function owedOf(mode, amt, o) {
   if (mode === 'none') return 0;
   return Math.max(0, Math.min(amt, Math.round(o || 0)));
 }
-/* > 0: Isabell schuldet Niklas, < 0: Niklas schuldet Isabell (in Cent) */
+/* > 0: Isabell schuldet Niklas, < 0: Niklas schuldet Isabell (in Cent) – über alle Konten;
+   Ausgaben „vom Konto“ und Einzahlungen aufs Konto (kind 'ein') zählen hier nicht */
 function balance() {
   let b = 0;
   for (const x of S.money) {
-    if (x.kind === 'exp') { if (x.amt == null) continue; const o = (x.split && x.split.o) || 0; b += x.payer === 'isabell' ? -o : o; }
-    else if (x.kind === 'pay') { const a = x.amt || 0; b += x.from === 'isabell' ? -a : a; }
+    if (x.kind === 'exp') { if (x.amt == null || x.payer === 'konto') continue; const o = (x.split && x.split.o) || 0; b += x.payer === 'isabell' ? -o : o; }
+    else if (x.kind === 'pay' && !x.konto) { const a = x.amt || 0; b += x.from === 'isabell' ? -a : a; }
   }
   return b;
 }
@@ -52,7 +53,7 @@ function balanceView() {
   return { zero: false, debtor, cred, amt, line, mine: cred === me };
 }
 function monthStats(ym) {
-  const exps = S.money.filter(x => x.kind === 'exp' && String(x.day || '').startsWith(ym));
+  const exps = S.money.filter(x => x.kind === 'exp' && !kOf(x) && String(x.day || '').startsWith(ym));
   let total = 0; const byCat = {}; const byPayer = { niklas: 0, isabell: 0 };
   for (const x of exps) {
     if (x.amt == null) continue;
@@ -89,6 +90,14 @@ function budRow(k, spent, limit) {
 }
 function moneyRow(x) {
   const rep = x.da ? ` <span class="clip" aria-label="aus einem Dauerauftrag">${ICON.sync}</span>` : '';
+  if (x.kind === 'ein') return `<button type="button" class="mrow pay" style="--c:var(--teal2)" data-act="openein" data-id="${esc(x.id)}"><span><b>${esc(x.title || 'Einzahlung')}${rep}</b><small>${esc(fmtShort(x.day))} · ${esc(memberName(x.from))}${x.da ? ' · Dauerauftrag' : ''}${x.note ? ' · ' + esc(x.note) : ''}</small></span><span class="ma kin">+${fmtEur(x.amt || 0)}</span></button>`;
+  const k = x.kind === 'exp' ? kontoOf(kOf(x)) : null;
+  if (k) {
+    const badge = x.amt == null ? '<span class="badge">Betrag fehlt</span>' : x.chk ? '<span class="badge soft">bitte prüfen</span>' : '';
+    const who = x.payer === 'konto' ? 'vom Konto bezahlt' : `${memberName(x.payer)} hat bezahlt · ${splitText(x)}`;
+    const c = x.cat && kAreas(k).includes(x.cat) ? areaCol(k, x.cat) : kontoCol(k);
+    return `<button type="button" class="mrow" style="--c:${c}" data-act="openexp" data-id="${esc(x.id)}"><span><b>${esc(x.title || x.cat || 'Ausgabe')}${x.rc ? ` <span class="clip" aria-label="mit Beleg">${ICON.clip}</span>` : ''}${rep}${badge}</b><small>${esc(fmtShort(x.day))} · ${esc(who)}${x.cat ? ' · ' + esc(x.cat) : ''}</small></span><span class="ma">${x.amt == null ? '–' : fmtEur(x.amt)}</span></button>`;
+  }
   if (x.kind === 'pay') return `<button type="button" class="mrow pay" style="--c:var(--teal2)" data-act="openpay" data-id="${esc(x.id)}"><span><b>${x.da ? esc(x.title || 'Einzahlung') : 'Ausgeglichen'}${rep}</b><small>${esc(fmtShort(x.day))} · ${esc(memberName(x.from))} an ${esc(memberName(x.to))}${x.da ? ' · Einzahlung' : ''}${x.note ? ' · ' + esc(x.note) : ''}</small></span><span class="ma">${fmtEur(x.amt || 0)}</span></button>`;
   const badge = x.amt == null ? '<span class="badge">Betrag fehlt</span>' : x.chk ? '<span class="badge soft">bitte prüfen</span>' : '';
   return `<button type="button" class="mrow" style="--c:${MCATCOL[x.cat] || MCATCOL.sonst}" data-act="openexp" data-id="${esc(x.id)}"><span><b>${esc(x.title || mcatLabel(x.cat))}${x.rc ? ` <span class="clip" aria-label="mit Beleg">${ICON.clip}</span>` : ''}${rep}${badge}</b><small>${esc(fmtShort(x.day))} · ${esc(memberName(x.payer))} hat bezahlt · ${esc(splitText(x))}</small></span><span class="ma">${x.amt == null ? '–' : fmtEur(x.amt)}</span></button>`;
@@ -96,32 +105,32 @@ function moneyRow(x) {
 function renderGeld() {
   $('#mehr-top').innerHTML = '';
   const t0 = today(); if (!S.gMonth) S.gMonth = t0.slice(0, 7);
-  if (!S.loaded.has('money')) { $('#mehr-dyn').innerHTML = '<div class="empty">Lade eure Finanzen …</div>'; return; }
+  if (!S.loaded.has('money') || !S.loaded.has('konten')) { $('#mehr-dyn').innerHTML = '<div class="empty">Lade eure Finanzen …</div>'; return; }
+  /* S.konto bleibt stehen, auch wenn das Konto (noch) nicht da ist – ein gerade angelegtes kommt gleich nach */
+  if (kontoOf(S.konto)) { $('#mehr-dyn').innerHTML = kontoBar() + renderKonto(S.konto); return; }
   const ym = S.gMonth.split('-').map(Number);
-  const bv = balanceView();
-  let h = `<div class="card balance"><div><p class="hint" style="margin:0">Zwischen euch beiden</p>`
+  const bv = balanceView(); const multi = (S.konten || []).length > 0;
+  let h = kontoBar() + `<div class="card balance"><div><p class="hint" style="margin:0">Zwischen euch beiden${multi ? ' · alle Konten' : ''}</p>`
     + (bv.zero ? '<p class="bal-line">Ihr seid quitt</p><p class="hint" style="margin:2px 0 0">Niemand schuldet dem anderen etwas.</p>'
       : `<p class="bal-line">${esc(bv.line)}</p><p class="bal-amt ${bv.mine ? 'pos' : 'neg'}">${fmtEur(bv.amt)}</p><button type="button" class="btn warm needs-write" data-act="settle" style="margin-top:10px">Ausgleichen</button>`)
     + `</div>${catSit('bal', { mood: bv.zero ? 'happy' : 'open', acc: S.album && S.album.wear })}</div>`;
-  h += daCard();
-  const pend = S.money.filter(x => x.kind === 'exp' && x.amt == null);
-  if (pend.length) {
-    h += `<div class="note pendnote"><span>${pend.length === 1 ? 'Ein Beleg wartet' : pend.length + ' Belege warten'} noch auf den Betrag.${S.sample ? '' : ' Tippt ihn an, um ihn selbst einzutragen.'}</span>${S.sample ? `<button type="button" class="btn needs-write" data-act="readpending" ${S.reading ? 'disabled' : ''}>${S.reading ? `${KI} liest …` : `Mit ${KI} auslesen`}</button>` : ''}</div>`;
-  }
+  h += daCard(null);
+  h += pendNote(S.money.filter(x => x.kind === 'exp' && x.amt == null && !kOf(x)));
   h += `<div class="calhead" style="margin-top:18px"><button type="button" class="iconbtn alt" data-act="gprev" aria-label="Voriger Monat">${ICON.left}</button><h3>${MON[ym[1] - 1]} ${ym[0]}</h3><button type="button" class="iconbtn alt" data-act="gnext" aria-label="Nächster Monat">${ICON.right}</button></div>`;
   const ms = monthStats(S.gMonth); const bud = (S.budget && S.budget.m) || {};
   const budSum = Object.keys(bud).reduce((s, k) => s + (bud[k] > 0 ? bud[k] * 100 : 0), 0);
   const cats = MCATS.map(c => c[0]).filter(k => bud[k] > 0 || ms.byCat[k]).sort((a, b) => (ms.byCat[b] || 0) - (ms.byCat[a] || 0) || (bud[b] || 0) - (bud[a] || 0));
   const fx = fixMonthly();
-  h += `<div class="card msum"><p class="hint" style="margin:0">Gemeinsam ausgegeben</p><p class="big">${fmtEur(ms.total)}${budSum ? ` <span>von ${fmtEur(budSum)}</span>` : ''}</p>`
+  h += `<div class="card msum"><p class="hint" style="margin:0">${multi ? 'Haushalt · gemeinsam' : 'Gemeinsam'} ausgegeben</p><p class="big">${fmtEur(ms.total)}${budSum ? ` <span>von ${fmtEur(budSum)}</span>` : ''}</p>`
     + (ms.total ? `<p class="hint" style="margin:4px 0 0">${esc(memberName('niklas'))} hat ${fmtEur(ms.byPayer.niklas)} bezahlt, ${esc(memberName('isabell'))} ${fmtEur(ms.byPayer.isabell)}.</p>` : '')
     + cats.map(k => budRow(k, ms.byCat[k] || 0, bud[k] > 0 ? bud[k] * 100 : 0)).join('')
     + (budSum ? '' : '<p class="hint" style="margin:12px 0 0">Mit einem Monatsbudget seht ihr hier, wie viel pro Bereich noch übrig ist.</p>')
     + `<div class="actions" style="margin-top:12px"><button type="button" class="chipbtn needs-write" data-act="budget">${budSum ? 'Budget anpassen' : 'Monatsbudget festlegen'}</button>${fx.sum ? `<button type="button" class="chipbtn" data-act="tab" data-t="vertraege">Fixkosten ${fmtEur(fx.sum)} im Monat</button>` : ''}</div></div>`;
-  const rows = S.money.filter(x => x.kind !== 'da' && String(x.day || '').startsWith(S.gMonth)).sort((a, b) => String(b.day).localeCompare(String(a.day)) || String(b.at || '').localeCompare(String(a.at || '')));
+  const home = S.money.filter(x => x.kind !== 'da' && !kOf(x));
+  const rows = home.filter(x => String(x.day || '').startsWith(S.gMonth)).sort((a, b) => String(b.day).localeCompare(String(a.day)) || String(b.at || '').localeCompare(String(a.at || '')));
   h += `<div class="sec"><h3>Einträge</h3><span class="cnt">${rows.length || ''}</span></div>`;
   h += rows.length ? `<div class="list">${rows.map(moneyRow).join('')}</div>`
-    : `<div class="card empty2">${catSit('ge', { mood: 'open' })}<p>${S.money.length ? 'In diesem Monat ist noch nichts eingetragen.' : 'Noch nichts eingetragen. Tippt auf +, wenn jemand etwas für euch beide bezahlt hat – der Planer rechnet aus, wer wem was schuldet.'}</p></div>`;
+    : `<div class="card empty2">${catSit('ge', { mood: 'open' })}<p>${home.length ? 'In diesem Monat ist noch nichts eingetragen.' : 'Noch nichts eingetragen. Tippt auf +, wenn jemand etwas für euch beide bezahlt hat – der Planer rechnet aus, wer wem was schuldet.'}</p></div>`;
   $('#mehr-dyn').innerHTML = h;
 }
 
@@ -212,7 +221,7 @@ async function readPending() {
         const upd = { amt: r.amt, split: { m, o: owedOf(m, r.amt, x.split && x.split.o) }, chk: true, ocr: 'done', items: r.items };
         if (!x.title && r.title) upd.title = r.title;
         if (r.day) upd.day = r.day;
-        if (r.cat && (!x.cat || x.cat === 'sonst')) upd.cat = r.cat;
+        if (r.cat && !kOf(x) && (!x.cat || x.cat === 'sonst')) upd.cat = r.cat;
         if (await patch('money/' + x.id, upd)) ok++;
       } catch (e) { fail++; if (['not_granted', 'sampling_disabled', 'rate_limited', 'images_unavailable', 'session_expired'].includes(e && e.code)) { stop = e; break; } }
     }
@@ -230,18 +239,21 @@ function expSheet(id, preset, startFiles) {
   /* stkOn: Häkchen „Produkte in den Vorrat übernehmen“ vorgeben (aus dem Vorrat heraus) */
   const stkPre = preset && preset.stkOn != null ? !!preset.stkOn : null;
   if (preset) { preset = Object.assign({}, preset); delete preset.stkOn; }
-  const f = x ? plain(stripId(x)) : Object.assign({ amt: null, title: '', cat: null, payer: me, split: { m: 'half', o: 0 }, day: today(), note: '', rc: null, items: [] }, preset || {});
-  const st = { payer: f.payer === 'isabell' ? 'isabell' : 'niklas', m: (f.split && f.split.m) || 'half', cat: f.cat || detectMCat(f.title), catTouched: !!(x && x.cat) || !!(preset && preset.cat), rcs: rcList(f).map(r => ({ id: r.id })), blobs: {}, gone: [], auto: { amt: null, title: null }, uploading: false, items: f.items || [], reading: false, stkOn: false, stkTouched: false };
+  const f = x ? plain(stripId(x)) : Object.assign({ amt: null, title: '', cat: null, payer: me, split: { m: 'half', o: 0 }, day: today(), note: '', rc: null, items: [], konto: null }, preset || {});
+  /* Konto: null = Haushalt. hcat = Bereich im Haushalt, acat = Bereich des Kontos */
+  const ks = kontoList(); const k0 = kontoOf(f.konto) ? f.konto : null;
+  const st = { konto: k0, payer: f.payer === 'konto' ? (k0 ? 'konto' : me) : f.payer === 'isabell' ? 'isabell' : 'niklas', m: (f.payer !== 'konto' && f.split && f.split.m) || 'half', hcat: (!k0 && f.cat) || detectMCat(f.title), acat: (k0 && f.cat) || '', catTouched: !k0 && (!!(x && x.cat) || !!(preset && preset.cat)), rcs: rcList(f).map(r => ({ id: r.id })), blobs: {}, gone: [], auto: { amt: null, title: null }, uploading: false, items: f.items || [], reading: false, stkOn: false, stkTouched: false };
   const savedRc = x ? rcList(x).map(r => r.id) : [];
   /* vorbelegt nur, wenn Claude den Bon gerade frisch gelesen hat – beim späteren Bearbeiten nicht */
-  const stkDefault = () => (stkPre != null ? stkPre : !!st.readNow && !(x && x.stk) && ['lebensmittel', 'haushalt', 'katzi'].includes(st.cat));
+  const stkDefault = () => (stkPre != null ? stkPre : !!st.readNow && !(x && x.stk) && ['lebensmittel', 'haushalt', 'katzi'].includes(st.hcat));
   const splitOpts = p => [['half', 'Halbe-halbe'], ['other', `Ganz für ${memberName(otherId(p))}`], ['none', 'Nicht teilen'], ['custom', 'Anders']];
-  const html = `${daNote(x)}<div class="rcfield"><div id="xf-rc"></div><p class="ocr" id="xf-ocr" aria-live="polite"></p></div>
+  const kseg = ks.length ? `<div class="field" style="margin-top:4px"><span>Konto</span><div class="seg" data-seg="konto" id="xf-konto">${[['', 'Haushalt']].concat(ks.map(k => [k.id, k.name || 'Konto'])).map(o => segBtn(o, st.konto || '')).join('')}</div></div>` : '';
+  const html = `${daNote(x)}${kseg}<div class="rcfield"><div id="xf-rc"></div><p class="ocr" id="xf-ocr" aria-live="polite"></p></div>
 <label class="field"><span>Betrag</span><span class="money"><input id="xf-amt" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(fmtAmt(f.amt))}" ${x ? '' : 'autofocus'}><span aria-hidden="true">€</span></span></label>
-<label class="field"><span>Wofür?</span><input id="xf-title" value="${esc(f.title || '')}" placeholder="z. B. REWE, Tierarzt, Pizza"></label>
-<div class="field"><span>Wer hat bezahlt?</span><div class="seg" data-seg="payer">${[['niklas', memberName('niklas')], ['isabell', memberName('isabell')]].map(o => segBtn(o, st.payer)).join('')}</div></div>
-<div class="field"><span>Aufteilen</span><div class="seg" data-seg="m" id="xf-split"></div><div id="xf-cus"></div><p class="hint" id="xf-sh"></p></div>
-<div class="field"><span>Bereich</span><div class="seg catseg" data-seg="cat" id="xf-cat">${MCATS.map(c => `<button type="button" data-v="${c[0]}" aria-pressed="${st.cat === c[0]}" style="--c:${c[2]}"><i></i>${esc(mcatLabel(c[0]))}</button>`).join('')}</div></div>
+<label class="field"><span>Wofür?</span><input id="xf-title" value="${esc(f.title || '')}" placeholder="${k0 ? 'z. B. Fliesen, Elektriker' : 'z. B. REWE, Tierarzt, Pizza'}"></label>
+<div class="field"><span>Wer hat bezahlt?</span><div class="seg" data-seg="payer" id="xf-payer"></div><p class="hint" id="xf-ph" hidden></p></div>
+<div class="field" id="xf-splitf"><span>Aufteilen</span><div class="seg" data-seg="m" id="xf-split"></div><div id="xf-cus"></div><p class="hint" id="xf-sh"></p></div>
+<div class="field" id="xf-catf"><span>Bereich</span><div class="seg catseg" data-seg="cat" id="xf-cat"></div></div>
 <label class="field"><span>Datum</span><input type="date" id="xf-day" value="${esc(f.day || today())}"></label>
 <label class="field"><span>Notiz</span><input id="xf-note" value="${esc(f.note || '')}" placeholder="optional"></label>
 <div id="xf-items"></div>
@@ -251,7 +263,7 @@ function expSheet(id, preset, startFiles) {
     const hint = () => {
       const amt = amtOf(); const o = otherId(st.payer); const cus = $('#xf-o', b);
       const ow = owedOf(st.m, amt, st.m === 'custom' ? parseMoney(cus && cus.value) : 0);
-      $('#xf-sh', b).textContent = amt == null ? '' : st.m === 'none' ? 'Zählt nur fürs Budget – niemand schuldet etwas.' : `${memberName(o)} übernimmt ${fmtEur(ow)}, ${memberName(st.payer)} ${fmtEur(amt - ow)}.`;
+      $('#xf-sh', b).textContent = amt == null || st.payer === 'konto' ? '' : st.m === 'none' ? 'Zählt nur fürs Budget – niemand schuldet etwas.' : `${memberName(o)} übernimmt ${fmtEur(ow)}, ${memberName(st.payer)} ${fmtEur(amt - ow)}.`;
     };
     const drawSplit = () => {
       $('#xf-split', b).innerHTML = splitOpts(st.payer).map(o => segBtn(o, st.m)).join('');
@@ -267,7 +279,29 @@ function expSheet(id, preset, startFiles) {
       if (!st.stkTouched) st.stkOn = stkDefault();
       const done = x && x.stk && isoDay(x.stk) ? `Schon am ${dayMon(isoDay(x.stk))} übernommen.` : 'Nach dem Speichern prüft ihr kurz die Liste.';
       $('#xf-items', b).innerHTML = it.length ? `<details class="itemsbox"><summary>Positionen vom Beleg (${it.length})</summary><div>${it.map(p => `<span>${esc(p.n)}</span><b>${p.p == null ? '' : fmtEur(p.p)}</b>`).join('')}</div></details>
-<label class="check stkopt needs-write"><input type="checkbox" id="xf-stk"${st.stkOn ? ' checked' : ''}><span><b>Produkte in den Vorrat übernehmen</b><small>${esc(done)}</small></span></label>` : '';
+${st.konto ? '' : `<label class="check stkopt needs-write"><input type="checkbox" id="xf-stk"${st.stkOn ? ' checked' : ''}><span><b>Produkte in den Vorrat übernehmen</b><small>${esc(done)}</small></span></label>`}` : '';
+    };
+    /* „Vom Konto“ gibt es nur bei einem Konto; dann wird nichts geteilt */
+    const drawPayer = () => {
+      if (st.payer === 'konto' && !st.konto) st.payer = me === 'isabell' ? 'isabell' : 'niklas';
+      const opts = [['niklas', memberName('niklas')], ['isabell', memberName('isabell')]].concat(st.konto ? [['konto', 'Vom Konto']] : []);
+      $('#xf-payer', b).innerHTML = opts.map(o => segBtn(o, st.payer)).join('');
+      const vk = st.payer === 'konto'; const ph = $('#xf-ph', b);
+      $('#xf-splitf', b).hidden = vk; ph.hidden = !vk;
+      ph.textContent = vk ? `Vom Konto „${kontoName(st.konto)}“ bezahlt – ändert nichts daran, was ihr euch schuldet.` : '';
+      $('#xf-title', b).placeholder = st.konto ? 'Was wurde bezahlt?' : 'z. B. REWE, Tierarzt, Pizza';
+    };
+    const drawCat = () => {
+      const box = $('#xf-cat', b);
+      if (st.konto) {
+        const k = kontoOf(st.konto); const ar = kAreas(k).slice();
+        if (st.acat && !ar.includes(st.acat)) ar.push(st.acat);   /* ein entfernter Bereich bleibt beim Eintrag wählbar */
+        $('#xf-catf', b).hidden = !ar.length;
+        box.innerHTML = ar.map(a => `<button type="button" data-v="${esc(a)}" aria-pressed="${st.acat === a}" style="--c:${areaCol(k, a)}"><i></i>${esc(a)}</button>`).join('');
+      } else {
+        $('#xf-catf', b).hidden = false;
+        box.innerHTML = MCATS.map(c => `<button type="button" data-v="${c[0]}" aria-pressed="${st.hcat === c[0]}" style="--c:${c[2]}"><i></i>${esc(mcatLabel(c[0]))}</button>`).join('');
+      }
     };
     const drawRc = () => {
       const box = $('#xf-rc', b); if (!box) return;
@@ -282,7 +316,7 @@ ${S.assets && n && n < RC_MAX ? `<p class="hint" style="margin:6px 2px 0">Langer
         box.innerHTML = `<label class="btn alt filebtn needs-write">${ICON.camera} Beleg fotografieren${fileIn}</label><p class="hint" style="margin:6px 2px 0">${S.sample ? `${KI} liest Betrag, Laden und Datum dann für euch aus. Lange Bons gehen in bis zu ${RC_MAX} Fotos.` : `Oder tragt den Betrag direkt ein. Ein Foto ohne Betrag liest ${KI} später aus.`}</p>`;
       } else box.innerHTML = '';
     };
-    const setCat = k => { st.cat = k; $$('#xf-cat button', b).forEach(y => y.setAttribute('aria-pressed', String(y.dataset.v === k))); };
+    const setCat = c => { st.hcat = c; if (!st.konto) $$('#xf-cat button', b).forEach(y => y.setAttribute('aria-pressed', String(y.dataset.v === c))); };
     /* liest alle Fotos zusammen; Betrag und Laden ersetzt es nur, wenn sie leer sind oder von Claude stammen */
     const readInto = async () => {
       if (!st.rcs.length) return;
@@ -305,11 +339,15 @@ ${S.assets && n && n < RC_MAX ? `<p class="hint" style="margin:6px 2px 0">Langer
       finally { st.reading = false; drawRc(); }
     };
     wireSeg(b, (name, v) => {
-      if (name === 'payer') { st.payer = v; drawSplit(); }
+      if (name === 'konto') { st.konto = v || null; st.acat = x && kOf(x) === st.konto ? (x.cat || '') : ''; drawPayer(); drawSplit(); drawCat(); drawItems(); }
+      else if (name === 'payer') { st.payer = v; drawPayer(); drawSplit(); }
       else if (name === 'm') { st.m = v; drawSplit(); }
-      else if (name === 'cat') { st.cat = v; st.catTouched = true; }
+      else if (name === 'cat') {
+        if (st.konto) { st.acat = st.acat === v ? '' : v; drawCat(); }   /* nochmal tippen = ohne Bereich */
+        else { st.hcat = v; st.catTouched = true; }
+      }
     });
-    drawSplit(); drawRc(); drawItems();
+    drawPayer(); drawSplit(); drawCat(); drawRc(); drawItems();
     b.oninput = ev => {
       if (ev.target.id === 'xf-title' && !st.catTouched) setCat(detectMCat(ev.target.value));
       if (ev.target.id === 'xf-amt' || ev.target.id === 'xf-o') { ev.target.classList.remove('bad'); hint(); }
@@ -358,16 +396,17 @@ ${S.assets && n && n < RC_MAX ? `<p class="hint" style="margin:6px 2px 0">Langer
       const amtIn = $('#xf-amt', b); const amt = amtOf();
       if (amt == null && !st.rcs.length) { amtIn.classList.add('bad'); amtIn.focus(); toast('Wie viel war es?'); return; }
       if (st.reading || st.uploading) { toast(st.uploading ? 'Einen Moment – die Fotos werden noch hochgeladen.' : `Einen Moment – ${KI} liest noch.`); return; }
-      const oIn = $('#xf-o', b); const oVal = st.m === 'custom' ? parseMoney(oIn && oIn.value) : 0;
-      if (st.m === 'custom' && amt != null && (oVal == null || oVal > amt)) { if (oIn) { oIn.classList.add('bad'); oIn.focus(); } toast(oVal == null ? 'Wie viel übernimmt die andere Person?' : 'Der Anteil ist größer als der Betrag.'); return; }
+      const kon = kontoOf(st.konto) ? st.konto : null; const vk = !!kon && st.payer === 'konto';
+      const oIn = $('#xf-o', b); const oVal = !vk && st.m === 'custom' ? parseMoney(oIn && oIn.value) : 0;
+      if (!vk && st.m === 'custom' && amt != null && (oVal == null || oVal > amt)) { if (oIn) { oIn.classList.add('bad'); oIn.focus(); } toast(oVal == null ? 'Wie viel übernimmt die andere Person?' : 'Der Anteil ist größer als der Betrag.'); return; }
       const base = x ? stripId(x) : { kind: 'exp', by: meId(), at: nowIso() };
-      const doc = Object.assign(base, { kind: 'exp', amt, title: $('#xf-title', b).value.trim(), cat: st.cat || 'sonst', payer: st.payer, split: { m: st.m, o: owedOf(st.m, amt, oVal) }, day: $('#xf-day', b).value || today(), note: $('#xf-note', b).value.trim(), rc: st.rcs[0] ? { id: st.rcs[0].id } : null, rcs: st.rcs.length ? st.rcs.map(r => ({ id: r.id })) : null, items: st.items || [], ocr: amt == null ? 'wait' : null, chk: false, edBy: meId(), edAt: nowIso() });
+      const doc = Object.assign(base, { kind: 'exp', konto: kon, amt, title: $('#xf-title', b).value.trim(), cat: kon ? st.acat || '' : st.hcat || 'sonst', payer: vk ? 'konto' : st.payer === 'isabell' ? 'isabell' : 'niklas', split: vk ? { m: 'none', o: 0 } : { m: st.m, o: owedOf(st.m, amt, oVal) }, day: $('#xf-day', b).value || today(), note: $('#xf-note', b).value.trim(), rc: st.rcs[0] ? { id: st.rcs[0].id } : null, rcs: st.rcs.length ? st.rcs.map(r => ({ id: r.id })) : null, items: st.items || [], ocr: amt == null ? 'wait' : null, chk: false, edBy: meId(), edAt: nowIso() });
       const key = id || nid();
       if (!(await put('money/' + key, doc))) return;
       if (S.assets) for (const g of st.gone) S.assets.delete(g).catch(() => {});
-      const toStock = st.stkOn && (st.items || []).length > 0;
+      const toStock = !kon && st.stkOn && (st.items || []).length > 0;
       if (!toStock) closeSheet();
-      S.gMonth = doc.day.slice(0, 7);
+      S.gMonth = doc.day.slice(0, 7); S.konto = kon; schedule();
       toast(x ? 'Gespeichert' : amt == null ? 'Beleg gespeichert – der Betrag folgt' : `${fmtEur(amt)} eingetragen`);
       if (toStock) bonSheet(key, doc);
     };

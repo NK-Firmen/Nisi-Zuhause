@@ -48,7 +48,7 @@ const S = {
   outbox: null, wsync: null, sstate: null,
   loaded: new Set(), tab: 'heute', calMonth: null, calDay: null, store: null, essen: 'plan', week: 0,
   sheet: null, justDone: null, syncing: false, syncErr: '', wiz: null,
-  money: [], contracts: [], pins: [], lists: [], stock: [], stockOn: true, budget: null, quick: null, assets: null, sample: null,
+  money: [], konten: [], konto: null, kMore: 0, contracts: [], pins: [], lists: [], stock: [], stockOn: true, budget: null, quick: null, assets: null, sample: null,
   sub: null, gMonth: null, reading: false, pinPrev: null, lastShop: null, recCat: '', haveOn: false, have: [], recRnd: false, recSeed: (Math.random() * 4294967296) >>> 0,
 };
 const DEF = {

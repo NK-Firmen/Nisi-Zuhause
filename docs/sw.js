@@ -1,6 +1,6 @@
 /* Unser Zuhause: hält die App auf dem Handy bereit, damit sie auch ohne Netz startet.
    Eine neue Version wird erst nach „Neu laden“ aktiv, damit alle Dateien zusammenpassen. */
-const V = 'zuhause-d6c7a77f5afc';
+const V = 'zuhause-f7574be15349';
 const FILES = ["./", "icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.html", "manifest.webmanifest", "shim.js"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).catch(() => {})); });
 self.addEventListener('activate', e => {
