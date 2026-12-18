@@ -12,7 +12,7 @@ function setTab(t) {
   const cur = sub === 'geld' ? 'geld' : t; /* Finanzen hat einen eigenen Punkt in der Leiste */
   for (const b of $$('.tabbar button')) b.setAttribute('aria-current', b.dataset.tab === cur ? 'page' : 'false');
   $('#fab').hidden = t === 'einkauf' || (t === 'mehr' && (!sub || sub === 'pinnwand' || sub === 'vorrat'));
-  $('#fab').setAttribute('aria-label', { heute: 'Neue Aufgabe', kal: 'Neuer Termin', essen: S.essen === 'plan' ? 'Essen für heute planen' : 'Neues Rezept', geld: 'Neue Ausgabe', vertraege: 'Neuer Vertrag', listen: 'Neue Liste' }[key] || 'Neu');
+  $('#fab').setAttribute('aria-label', { heute: 'Neue Aufgabe', kal: 'Neuer Termin', essen: S.essen === 'plan' ? 'Essen für heute planen' : S.essen === 'tb' ? 'Essen eintragen' : 'Neues Rezept', geld: 'Neue Ausgabe', vertraege: 'Neuer Vertrag', listen: 'Neue Liste' }[key] || 'Neu');
   try { localStorage.setItem('uz-tab', key); } catch (e) { /* egal */ }
   if (location.hash !== '#' + key) { try { history.replaceState(null, '', '#' + key); } catch (e) { /* egal */ } }
   renderAll();
@@ -102,7 +102,7 @@ function wireStatic() {
   $$('.tabbar button').forEach(b => { b.onclick = () => setTab(b.dataset.tab); });
   $('#fab').onclick = () => {
     if (S.tab === 'heute') taskSheet(null); else if (S.tab === 'kal') eventSheet(null, S.calDay);
-    else if (S.tab === 'essen') { if (S.essen === 'plan') mealSheet(today(), 'main'); else recipeForm(null); }
+    else if (S.tab === 'essen') { if (S.essen === 'plan') mealSheet(today(), 'main'); else if (S.essen === 'tb') tbAddSheet(null); else recipeForm(null); }
     else if (S.sub === 'geld') expSheet(null, kontoOf(S.konto) ? { konto: S.konto } : null); else if (S.sub === 'vertraege') conSheet(null); else if (S.sub === 'listen') newListFrom('');
   };
   $('#qa-stock').addEventListener('submit', async ev => { ev.preventDefault(); const i = $('#stock-in'); const v = i.value.trim(); if (!v || S.readOnly) return; i.value = ''; await stockAddText(v); });
@@ -162,6 +162,8 @@ function subscribeAll() {
   subCol('money', db.collection('money')); subCol('konten', db.collection('konten')); subCol('contracts', db.collection('contracts'));
   subCol('pins', db.collection('pins')); subCol('lists', db.collection('lists'));
   subCol('stock', db.collection('stock'));
+  subCol('diary', db.collection('tagebuch').where('day', '>=', tbFrom()));
+  subCol('weights', db.collection('gewicht')); subCol('weeks', db.collection('wochen'));
   subDoc('budget', 'config/budget'); subDoc('quick', 'config/quick');
   if (S.uid) subDoc('me', `data/users/${S.uid}/me`);
 }

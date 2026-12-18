@@ -48,6 +48,8 @@ out = out.replace("</head>", headx + "</head>", 1)
 for f in (app / "static").iterdir():
     if f.is_file():
         shutil.copy(f, dist / f.name)
+    elif f.is_dir():   # z. B. vendor/ mit dem Barcode-Leser – wird erst bei Bedarf geladen, nicht vorab gecacht
+        shutil.copytree(f, dist / f.name)
 if cfg is not None:
     (dist / "firebase-config.json").write_bytes(cfg)
 # Service Worker mit Fingerabdruck aller Dateien, damit Änderungen als neue Version erkannt werden

@@ -7,6 +7,7 @@ function renderAll() {
   if (S.avail !== 'ok') return;
   runStanding();
   runRecipePack();
+  runNutriFill();
   if (S.tab === 'heute') renderHeute();
   else if (S.tab === 'kal') renderKal();
   else if (S.tab === 'einkauf') renderShop();
@@ -282,7 +283,7 @@ function renderShopSugg() {
 function renderEssen() {
   $$('#essen-seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.essen)));
   $('#essen-search').hidden = S.essen !== 'rezepte';
-  if (S.essen === 'plan') renderWeek(); else renderRecipes();
+  if (S.essen === 'plan') renderWeek(); else if (S.essen === 'tb') renderDiary(); else renderRecipes();
 }
 /* Wochenplan: je Tag Frühstück, Kleine Mahlzeit und Hauptgericht. Das Hauptgericht liegt wie bisher unter meals/<Tag>,
    die anderen unter meals/<Tag>_fr bzw. meals/<Tag>_km mit Feld slot */
@@ -299,11 +300,13 @@ function renderWeek() {
   let h = `<div class="calhead"><button type="button" class="iconbtn alt" data-act="weekprev" aria-label="Vorige Woche">${ICON.left}</button><h3>${esc(label)}</h3><button type="button" class="iconbtn alt" data-act="weeknext" aria-label="Nächste Woche">${ICON.right}</button></div><div class="list">`;
   for (let i = 0; i < 7; i++) {
     const d = addDays(ws, i); const dd = parseD(d);
+    const ps = planDaySum(d);
     h += `<div class="wday${d === today() ? ' today' : ''}"><div class="d">${WDS[dow(d)]}<small>${dd.getDate()}.${dd.getMonth() + 1}.</small></div><div class="wslots">${MSLOTS.map(([sl, lab]) => {
       const m = mealOf(d, sl);
       const more = m && m.rid && m.serv ? `<small> · ${m.serv} Portionen${m.listed ? ' · auf der Liste' : ''}</small>` : '';
-      return `<button type="button" class="wslot ws-${sl}" data-act="pickmeal" data-d="${d}" data-slot="${sl}" aria-label="${esc(lab)} am ${esc(fmtLong(d))}: ${m && m.title ? esc(m.title) : 'noch nichts geplant'}"><span class="sl">${esc(lab)}</span><span class="m${m && m.title ? '' : ' empty'}">${m && m.title ? esc(m.title) + more : 'Noch nichts geplant'}</span>${ICON.right}</button>`;
-    }).join('')}</div></div>`;
+      const kc = planKcal(m);
+      return `<button type="button" class="wslot ws-${sl}" data-act="pickmeal" data-d="${d}" data-slot="${sl}" aria-label="${esc(lab)} am ${esc(fmtLong(d))}: ${m && m.title ? esc(m.title) + (kc ? `, ca. ${fmtK(kc)} kcal pro Portion` : '') : 'noch nichts geplant'}"><span class="sl">${esc(lab)}</span><span class="m${m && m.title ? '' : ' empty'}">${m && m.title ? esc(m.title) + more : 'Noch nichts geplant'}</span>${kc ? `<span class="kc">ca. ${fmtK(kc)}</span>` : ''}${ICON.right}</button>`;
+    }).join('')}${ps.known ? `<p class="wsum">ca. ${fmtK(ps.sum)} kcal pro Person${ps.open ? ` · ${ps.open} ohne Angabe` : ''}</p>` : ''}</div></div>`;
   }
   h += '</div>';
   const withR = S.meals.filter(m => m.day >= ws && m.day <= addDays(ws, 6) && m.rid && recipeById(m.rid));

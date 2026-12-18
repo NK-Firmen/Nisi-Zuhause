@@ -306,7 +306,7 @@ function recipeSheet(id, opt) {
     const meta = [recTimeTxt(r)].concat(recCats(r)).filter(Boolean).join(' · ');
     const head = `${r.img && r.img.id ? `<div class="rhead"><img src="${esc(blobUrl(r.img))}" alt="Foto: ${esc(r.title)}"><button type="button" class="linkbtn needs-write" id="rs-imgdel">Foto entfernen</button></div>` : ''}${meta ? `<p class="hint" style="margin:0 2px 6px">${esc(meta)}</p>` : ''}<div class="actions rphoto"><a class="chipbtn" href="${esc(webImgUrl(r))}" target="_blank" rel="noopener">${ICON.image} Fotos im Netz ansehen</a>${S.assets && !APP ? `<label class="chipbtn filebtn needs-write">${ICON.camera} ${r.img ? 'Foto ändern' : 'Eigenes Foto'}<input type="file" accept="image/*" id="rs-file"></label>` : ''}</div>`;
     const plan = m ? `<div class="card plancard"><div class="pl">${ICON.cal}<span><b>${slot === 'main' ? 'Geplant' : `Als ${esc(slotLabel(slot))} geplant`} für ${esc(fmtLong(day))}</b>${m.listed ? '<small>✓ Die Zutaten stehen schon auf der Einkaufsliste.</small>' : ''}</span></div><div class="plact needs-write"><button type="button" class="linkbtn" id="rs-swap">Anderes Gericht</button><button type="button" class="linkbtn" id="rs-unplan">Aus dem Plan nehmen</button></div></div>` : '';
-    return plan + head + `<div class="stepper"><button type="button" data-st="-1" aria-label="Weniger Portionen">−</button><span>${serv} Portionen</span><button type="button" data-st="1" aria-label="Mehr Portionen">+</button></div>
+    return plan + head + nwLine(r) + `<div class="stepper"><button type="button" data-st="-1" aria-label="Weniger Portionen">−</button><span>${serv} Portionen</span><button type="button" data-st="1" aria-label="Mehr Portionen">+</button></div>
 <div class="sec"><h3>Zutaten</h3><span class="cnt">Haken = kaufen</span></div>
 <div class="list">${ing.map((i, k) => ingRow(i, k, 'data-ri', !!mt && !pantry(i.n) && mt(i.n).length > 0, stockInfo(i))).join('') || '<div class="empty">Keine Zutaten eingetragen.</div>'}</div>
 <div class="actions needs-write"><button type="button" class="btn warm" id="rs-add">Auf die Einkaufsliste</button>${m ? '' : '<button type="button" class="btn alt" id="rs-plan">In den Wochenplan</button>'}</div>
@@ -322,6 +322,8 @@ ${r.air ? `<div class="sec"><h3>Im Airfryer</h3></div><div class="card aircard">
     box.onclick = async ev => {
       const r = recipeById(id); if (!r) return;
       if (ev.target.closest('#rs-imgdel')) { removeRecipePhoto(id); return; }
+      if (ev.target.closest('#rs-nw')) { nwSheet(id, opt); return; }
+      if (ev.target.closest('#rs-nwest')) { nwEstimateNow(id); return; }
       const st = ev.target.closest('[data-st]');
       if (st) {
         const nv = Math.max(1, Math.min(12, serv + (+st.dataset.st))); if (nv === serv) return;
@@ -399,6 +401,8 @@ function recipeForm(id) {
       if (work && time && work > time) { $('#rf-work', b).classList.add('bad'); $('#rf-work', b).focus(); toast('Die Arbeit dauert länger als die Zeit insgesamt.'); return; }
       const meal = RLISTS.map(x => x[0]).filter(k => lists.includes(k));
       const doc = Object.assign(r ? stripId(r) : { by: meId(), at: nowIso(), fav: false }, { title, serv: Math.max(1, Math.min(12, parseInt($('#rf-serv', b).value, 10) || 2)), ing, steps: $('#rf-steps', b).value.trim(), tags: picked.slice(), air: $('#rf-air', b).value.trim() || null, time, work, meal });
+      /* andere Zutaten oder Portionen: geschätzte Nährwerte neu schätzen lassen, eigene bleiben */
+      if (r && r.nw && r.nw.src !== 'hand' && (JSON.stringify(r.ing || []) !== JSON.stringify(ing) || (+r.serv || 2) !== doc.serv)) delete doc.nw;
       const rid = id || nid();
       if (await put('recipes/' + rid, doc)) { closeSheet(); toast(r ? 'Rezept gespeichert' : `${title} angelegt`); if (!r) { S.essen = 'rezepte'; if (!meal.includes(S.recList || 'main')) { S.recList = meal[0]; S.recCat = ''; saveRecFilter(); } schedule(); } }
     };
