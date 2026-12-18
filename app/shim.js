@@ -219,8 +219,12 @@ function mkSample(app, cfg) {
   const list = [lsGet('uz-ai-model'), ...(cfg.aiModels || []), 'gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'].filter((m, i, a) => m && a.indexOf(m) === i);
   const aiErr = e => {
     const s = String((e && (e.code || '')) + ' ' + ((e && e.message) || '')).toLowerCase();
-    const st = e && e.customErrorData && e.customErrorData.status;
-    if (st === 429 || /429|quota|rate|exhausted/.test(s)) return { code: 'rate_limited' };
+    const cd = (e && e.customErrorData) || {};
+    /* nur echte Limits (429): „generateContent“ in der Adresse zählt nicht als „rate“ */
+    if (cd.status === 429 || /\[429\b|\b429\b|resource[ _-]?exhausted|quota|rate[ _-]?limit/.test(s)) {
+      const det = (JSON.stringify(cd.errorDetails || []) + ' ' + s).toLowerCase();
+      return { code: /perday|per_day|per day|daily/.test(det) ? 'quota_day' : 'rate_limited' };
+    }
     if (/api-not-enabled|not enabled|has not been used|permission/.test(s)) return { code: 'not_granted' };
     if (/safety|blocked|empty/.test(s)) return { code: 'empty_completion' };
     if (/network|fetch|offline/.test(s)) return { code: 'upstream_error' };

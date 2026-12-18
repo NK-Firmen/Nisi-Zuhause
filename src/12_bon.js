@@ -96,6 +96,7 @@ function bonErrText(e) {
     not_granted: APP ? `${KI} ist im Firebase-Projekt noch nicht eingeschaltet.` : `${KI} darf in dieser Ansicht nicht mithelfen.`,
     sampling_disabled: `${KI} ist für dieses Konto gerade nicht verfügbar.`,
     rate_limited: `Gerade zu viele Anfragen an ${KI}.`,
+    quota_day: quotaText(),
     session_expired: `Bitte bei ${KI} neu anmelden.`,
   }[c] || `${KI} konnte die Produkte gerade nicht zuordnen.`) + tail;
 }

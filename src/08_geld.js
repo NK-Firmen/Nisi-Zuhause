@@ -155,6 +155,7 @@ function sampleErrText(e) {
     images_unavailable: `In dieser Ansicht kann ${KI} keine Fotos lesen.`,
     image_rejected: `Das Foto konnte ${KI} nicht lesen. Versucht ein schärferes Bild.`,
     rate_limited: `Gerade zu viele Anfragen an ${KI} – später nochmal versuchen.`,
+    quota_day: quotaText(),
     session_expired: `Bitte bei ${KI} neu anmelden.`,
     fetch_failed: 'Das Foto konnte nicht geladen werden.',
     invalid_json: `${KI} konnte den Beleg nicht sicher lesen – bitte selbst eintragen.`,
@@ -223,7 +224,7 @@ async function readPending() {
         if (r.day) upd.day = r.day;
         if (r.cat && !kOf(x) && (!x.cat || x.cat === 'sonst')) upd.cat = r.cat;
         if (await patch('money/' + x.id, upd)) ok++;
-      } catch (e) { fail++; if (['not_granted', 'sampling_disabled', 'rate_limited', 'images_unavailable', 'session_expired'].includes(e && e.code)) { stop = e; break; } }
+      } catch (e) { fail++; if (['not_granted', 'sampling_disabled', 'rate_limited', 'quota_day', 'images_unavailable', 'session_expired'].includes(e && e.code)) { stop = e; break; } }
     }
   } finally { S.reading = false; schedule(); }
   if (stop) toast(sampleErrText(stop));

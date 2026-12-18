@@ -15,6 +15,7 @@ function tbErrText(e) {
     not_granted: `${KI} ist gerade nicht eingeschaltet – trag die Werte einfach selbst ein.`,
     images_unavailable: `Fotos kann ${KI} hier nicht ansehen.`,
     rate_limited: `Gerade zu viele Anfragen an ${KI} – in einer Minute nochmal versuchen.`,
+    quota_day: quotaText(),
     empty_completion: `${KI} konnte das nicht erkennen.`,
     invalid_json: `${KI} konnte das nicht sicher schätzen.`,
   })[c] || `${KI} konnte das gerade nicht schätzen. Bist du online?`;
@@ -91,7 +92,7 @@ async function tbEstimate(o) {
     + `- kcal, eiweiss, kh, fett: für die ganze ${o.file ? 'sichtbare' : 'genannte'} Menge; kcal als ganze Zahl, die anderen in Gramm\n`
     + '- Öl, Butter und Soßen mitrechnen\n'
     + `- ${o.file ? 'Ist auf dem Foto kein Essen und kein Getränk zu sehen' : 'Ist das kein Essen und kein Getränk'}, antworte {"teile": []}`;
-  return parseTeile(await S.sample.json(prompt, opts));
+  return parseTeile(await aiJson(prompt, opts));
 }
 function tbEstimateSheet(o) {
   const who = tbWho(), day = o.day || tbDay(), tok = {}; S.tbTok = tok;
@@ -259,7 +260,7 @@ async function readLabel(file) {
     + '- name: der Produktname, wenn er zu sehen ist, sonst null\n- einheit: "g" oder "ml"\n- kcal: Energie in kcal pro 100 g bzw. 100 ml (steht nur kJ da, umrechnen)\n'
     + '- portion und packung: Gramm bzw. ml einer Portion und der ganzen Packung, wenn angegeben, sonst null\n'
     + 'Ist keine Nährwerttabelle zu sehen, antworte {"kcal": null}.';
-  const r = await S.sample.json(prompt, { images: [img] });
+  const r = await aiJson(prompt, { images: [img] });
   const kcal = numIn(r && r.kcal, 950); if (kcal == null) throw { code: 'empty_completion' };
   const o = { kcal: Math.round(kcal), ew: rd1(numIn(r.eiweiss, 100) || 0), kh: rd1(numIn(r.kh, 100) || 0), fett: rd1(numIn(r.fett, 100) || 0), u: r.einheit === 'ml' ? 'ml' : 'g', name: r.name ? String(r.name).replace(/\s+/g, ' ').trim().slice(0, 70) : '' };
   const pg = numIn(r.portion, 3000), pk = numIn(r.packung, 20000); if (pg >= 1) o.pg = Math.round(pg); if (pk >= 1) o.pk = Math.round(pk);

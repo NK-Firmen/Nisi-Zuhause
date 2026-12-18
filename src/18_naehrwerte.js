@@ -1,14 +1,38 @@
 /* ---------- Nährwerte der Rezepte: Gemini schätzt nach und nach je Portion, ihr könnt sie korrigieren ----------
    recipes/<id>.nw = { kcal, ew, kh, fett, src: 'ki' | 'hand', at } – zuerst für alles, was in den nächsten Tagen geplant ist */
 const nwOk = nw => !!(nw && typeof nw.kcal === 'number' && nw.kcal > 0);
-const NW_BATCH = 20;
+/* Rücksicht auf das kostenlose Gemini-Kontingent: im Hintergrund höchstens 3 Anfragen je Kontingent-Tag für beide Geräte
+   zusammen (config/main.nwDay), je 40 Rezepte; meldet Gemini ein Limit, ist Pause bis zum nächsten Morgen (config/main.nwPause) */
+const NW_BATCH = 40, NW_PER_DAY = 3, NW_GAP = 120000;
 let nwBusy = false, nwNext = 0, nwHold = 0;
-const nwFails = new Map();
+/* Das Tageslimit von Gemini beginnt um Mitternacht Pacific-Zeit neu – bei uns 9 Uhr */
+function laParts(t) {
+  const f = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  const o = {}; for (const x of f.formatToParts(new Date(t))) if (x.type !== 'literal') o[x.type] = +x.value;
+  return o;
+}
+function quotaDay() { try { const p = laParts(Date.now()); return `${p.year}-${pad(p.month)}-${pad(p.day)}`; } catch (e) { return today(); } }
+function nextQuotaReset() {
+  const now = Date.now();
+  try { const p = laParts(now); return now - (((p.hour % 24) * 60 + p.minute) * 60 + p.second) * 1000 + 864e5; } catch (e) { return now + 864e5; }
+}
+function aiResetTxt() { const d = new Date(Math.round(nextQuotaReset() / 60000) * 60000); return d.getMinutes() ? `${d.getHours()}:${pad(d.getMinutes())} Uhr` : `${d.getHours()} Uhr`; }
+const quotaText = () => `Tageslimit von ${KI} erreicht – ab ${aiResetTxt()} geht es wieder.`;
+function aiPause() {
+  const until = new Date(nextQuotaReset() + 5 * 60000).toISOString();
+  if (!S.readOnly && S.db && String(cfg().nwPause || '') < until) saveCfg({ nwPause: until });
+}
+/* jede Gemini-Anfrage des Tagebuchs: beim Tageslimit pausiert auch das Schätzen im Hintergrund */
+async function aiJson(prompt, opts) {
+  try { return await S.sample.json(prompt, opts); } catch (e) { if (e && e.code === 'quota_day') aiPause(); throw e; }
+}
+const nwFails = new Map(), nwTried = new Map();   /* gerade geschickt: 10 Minuten nicht nochmal, auch wenn die Daten noch nicht zurück sind */
 function devId() { let d = lsGetTb('uz-dev'); if (!d) { d = nid(); lsSetTb('uz-dev', d); } return d; }
 function nwSoon() { const a = addDays(today(), -1), b = addDays(today(), 8); return new Set(S.meals.filter(m => m.rid && m.day >= a && m.day <= b).map(m => m.rid)); }
 function nwQueue(soon) {
   const pri = r => (soon.has(r.id) ? 0 : r.fav ? 1 : recLists(r).some(l => l !== 'main') ? 2 : 3);
-  return S.recipes.filter(r => !nwOk(r.nw) && (nwFails.get(r.id) || 0) < 2 && Array.isArray(r.ing) && r.ing.length)
+  const t = Date.now() - 600000;
+  return S.recipes.filter(r => !nwOk(r.nw) && (nwFails.get(r.id) || 0) < 2 && !(nwTried.get(r.id) > t) && Array.isArray(r.ing) && r.ing.length)
     .map(r => [pri(r), r]).sort((a, b) => a[0] - b[0] || byTitle(a[1], b[1])).map(x => x[1]);
 }
 async function nwEstimate(list) {
@@ -21,7 +45,7 @@ async function nwEstimate(list) {
     + '- Werte für eine Portion, also die ganze Menge geteilt durch portionen; kcal als ganze Zahl, eiweiss, kh und fett in Gramm\n'
     + '- Fett zum Braten, Butter und Soßen mitrechnen, Salz und Gewürze nicht\n'
     + '- Bei Fertiggerichten die üblichen Angaben des Herstellers für die genannte Menge';
-  const r = await S.sample.json(prompt, { modelTier: 'default' });
+  const r = await aiJson(prompt, { modelTier: 'default' });
   const arr = r && Array.isArray(r.rezepte) ? r.rezepte : null;
   if (!arr) throw { code: 'invalid_json' };
   const out = new Array(list.length).fill(null);
@@ -43,28 +67,32 @@ async function nwEstimateOne(r) {
   await patch('recipes/' + r.id, { nw });
   return nw;
 }
-/* läuft im Hintergrund mit: höchstens ein Gerät zur Zeit, ein Schwung alle 40 Sekunden */
+/* läuft im Hintergrund mit: ein Gerät zur Zeit, geplante Rezepte zuerst, höchstens 3 Anfragen am Tag */
 async function runNutriFill() {
   if (nwBusy || S.readOnly || !S.db || !S.sample || document.hidden || Date.now() < nwHold || !S.loaded.has('recipes') || !S.loaded.has('cfg') || !S.loaded.has('meals')) return;
+  const c = cfg();
+  if (String(c.nwPause || '') > nowIso()) return;
+  const day = quotaDay(), used = c.nwDay && c.nwDay.d === day ? (+c.nwDay.n || 0) : 0;
+  if (used >= NW_PER_DAY) return;
   const soon = nwSoon(); const q = nwQueue(soon); if (!q.length) return;
-  const urgent = soon.has(q[0].id);
-  if (!urgent && Date.now() < nwNext) return;
-  const L = cfg().nwLease;
+  if (!soon.has(q[0].id) && Date.now() < nwNext) return;
+  const L = c.nwLease;
   if (L && L.dev !== devId() && String(L.until || '') > nowIso()) { nwHold = Date.now() + 60000; return; }
   nwBusy = true;
   try {
-    const batch = (urgent ? q.filter(r => soon.has(r.id)) : q).slice(0, NW_BATCH);
-    await saveCfg({ nwLease: { dev: devId(), until: new Date(Date.now() + 150000).toISOString() } });
+    const batch = q.slice(0, NW_BATCH); const sent = Date.now();
+    batch.forEach(r => nwTried.set(r.id, sent));
+    await saveCfg({ nwLease: { dev: devId(), until: new Date(Date.now() + 150000).toISOString() }, nwDay: { d: day, n: used + 1 } });
     const res = await nwEstimate(batch);
     const ops = [];
     batch.forEach((r, i) => { if (res[i]) ops.push(patch('recipes/' + r.id, { nw: Object.assign(res[i], { src: 'ki', at: nowIso() }) })); else nwFails.set(r.id, (nwFails.get(r.id) || 0) + 1); });
     await Promise.all(ops);
-    nwNext = Date.now() + 40000;
-    setTimeout(runNutriFill, 41000);
+    nwNext = Date.now() + NW_GAP;
+    if (used + 1 < NW_PER_DAY) setTimeout(runNutriFill, NW_GAP + 1000);
   } catch (e) {
     console.warn('Nährwerte', e);
-    const wait = e && e.code === 'rate_limited' ? 300000 : 120000;
-    nwHold = Date.now() + wait; setTimeout(runNutriFill, wait + 1000);
+    if (e && (e.code === 'quota_day' || e.code === 'rate_limited')) aiPause();   /* Limit: Pause bis zum Morgen */
+    else { nwHold = Date.now() + NW_GAP; setTimeout(runNutriFill, NW_GAP + 1000); }
   } finally { nwBusy = false; }
 }
 

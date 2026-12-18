@@ -127,9 +127,9 @@ async function tbEatPlan(day, slot, f) {
   if (r) {
     if (!S.sample) { tbHandSheet({ title: m.title, slot, day, rid: r.id, mk }); return null; }
     toast(`${KI} schätzt die Nährwerte von ${r.title} …`);
-    let nw = null; try { nw = await nwEstimateOne(r); } catch (e) { console.warn(e); }
+    let nw = null, err = null; try { nw = await nwEstimateOne(r); } catch (e) { console.warn(e); err = e; }
     if (nw) return tbAdd({ who, day, slot, title: m.title, base: nw, f: f || 1, u: 'Portion', src: 'plan', rid: r.id, mk });
-    toast(`${KI} konnte das gerade nicht schätzen – trag die Werte bitte selbst ein.`);
+    toast(err && err.code === 'quota_day' ? `${quotaText()} Bis dahin trag die Werte bitte selbst ein.` : `${KI} konnte das gerade nicht schätzen – trag die Werte bitte selbst ein.`);
     tbHandSheet({ title: m.title, slot, day, rid: r.id, mk }); return null;
   }
   /* frei eingetragen, z. B. „Brötchen vom Bäcker“: Gemini schätzt aus dem Text */
@@ -319,7 +319,7 @@ function weekStats(who, ws) {
   return { z, days, logged, avg: { kcal: avg('kcal'), ew: avg('ew'), kh: avg('kh'), fett: avg('fett') }, inGoal: z ? logged.filter(x => Math.abs(x.s.kcal - z.kcal) <= z.kcal * 0.1).length : null, wFrom: wFrom || (inW.length > 1 ? inW[0] : null), wTo };
 }
 function weekLabel(ws) { const a = parseD(ws), b = parseD(addDays(ws, 6)); return a.getMonth() === b.getMonth() ? `${a.getDate()}.–${b.getDate()}. ${MON[b.getMonth()]}` : `${a.getDate()}. ${MONS[a.getMonth()]} – ${b.getDate()}. ${MONS[b.getMonth()]}`; }
-function tipsErrText(e) { const c = e && e.code; return c === 'rate_limited' ? `Gerade zu viele Anfragen an ${KI} – später nochmal reinschauen.` : c === 'not_granted' ? `${KI} ist gerade nicht eingeschaltet.` : `${KI} konnte gerade keine Tipps schreiben. Bist du online?`; }
+function tipsErrText(e) { const c = e && e.code; return c === 'quota_day' ? quotaText() : c === 'rate_limited' ? `Gerade zu viele Anfragen an ${KI} – später nochmal reinschauen.` : c === 'not_granted' ? `${KI} ist gerade nicht eingeschaltet.` : `${KI} konnte gerade keine Tipps schreiben. Bist du online?`; }
 async function weekTips(who, ws, st) {
   if (!S.sample) throw { code: 'not_granted' };
   const z = st.z; const name = memberName(who);
@@ -330,7 +330,7 @@ async function weekTips(who, ws, st) {
     + (st.wTo && st.wFrom ? `Gewicht: ${fmtKg(st.wFrom.kg)} kg → ${fmtKg(st.wTo.kg)} kg.\n` : '')
     + `Schreibe 2 oder 3 kurze, konkrete Tipps für die nächste Woche auf Deutsch in der Du-Form, jeder höchstens 2 Sätze. Beziehe dich auf die Zahlen und das, was gegessen wurde. Schlage einfache, schnelle Sachen vor (höchstens 30 Minuten), kein Curry und keinen Feta. Freundlich, nicht belehrend, keine medizinischen Ratschläge.\n`
     + 'Antworte nur mit einem JSON-Objekt genau in dieser Form: {"tipps": ["…", "…"]}';
-  const r = await S.sample.json(prompt, { modelTier: 'default' });
+  const r = await aiJson(prompt, { modelTier: 'default' });
   const tips = (r && Array.isArray(r.tipps) ? r.tipps : []).map(t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 320)).filter(Boolean).slice(0, 3);
   if (!tips.length) throw { code: 'empty_completion' };
   await put(`wochen/${who}_${ws}`, { who, ws, tips, at: nowIso() });
