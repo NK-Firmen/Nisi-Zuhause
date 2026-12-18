@@ -567,6 +567,24 @@ body.toasting .fab{transform:translateY(-64px)}
 .kdel{margin-top:14px}
 .kdel p{margin:0 0 10px}
 .kdel .btn{width:100%}
+/* Wochenplan mit drei Mahlzeiten */
+.wday{display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px;background:var(--card);border-radius:16px;padding:8px 8px 8px 12px;box-shadow:var(--shadow);border:2px solid transparent}
+.wday.today{border-color:var(--orange)}
+.wday .d{font-weight:900;line-height:1.15;font-size:17px;padding-top:7px}
+.wday .d small{display:block;color:var(--muted);font-weight:700;font-size:13px}
+.wslots{display:grid;gap:4px;min-width:0}
+.wslot{--c:var(--orange);display:grid;grid-template-columns:minmax(0,1fr) 18px;column-gap:8px;align-items:center;width:100%;min-height:46px;padding:5px 8px 5px 10px;border:0;border-left:4px solid var(--c);border-radius:10px;background:var(--card2);text-align:left;color:var(--ink)}
+.wslot.ws-fr{--c:#E0A526}
+.wslot.ws-km{--c:var(--teal2)}
+.wslot .sl{grid-column:1;font-size:12px;font-weight:800;color:var(--muted);line-height:1.2}
+.wslot .m{grid-column:1;font-weight:800;line-height:1.25;font-size:15px}
+.wslot .m small{color:var(--muted);font-weight:700}
+.wslot .m.empty{color:var(--muted);font-weight:600;font-size:14px;text-align:left;padding:0;margin:0;border:0;background:none}
+.wslot svg{grid-column:2;grid-row:1 / span 2;width:18px;height:18px;color:var(--muted)}
+.reclists{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:2px 0 10px}
+.reclists button{padding:0 4px;font-size:14px;line-height:1.15}
+.wizslot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 12px}
+.wizslot button{padding:0 4px;font-size:14px;line-height:1.15}
 
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -619,7 +637,7 @@ body.toasting .fab{transform:translateY(-64px)}
 
   <section class="view" id="v-essen" hidden>
     <div class="seg segwide" id="essen-seg" role="group" aria-label="Ansicht"><button type="button" data-v="plan" aria-pressed="true">Wochenplan</button><button type="button" data-v="rezepte" aria-pressed="false">Rezepte</button></div>
-    <div id="essen-search" hidden><div class="quick"><label class="sr" for="rec-q">Rezepte suchen</label><input id="rec-q" type="search" placeholder="Rezept oder Zutat suchen"><button class="iconbtn needs-write" type="button" data-act="newrecipe" aria-label="Neues Rezept" data-icon="plus"></button></div>
+    <div id="essen-search" hidden><div class="seg reclists" id="rec-lists" role="group" aria-label="Rezeptliste"><button type="button" data-l="main" aria-pressed="true">Hauptgerichte</button><button type="button" data-l="fr" aria-pressed="false">Frühstück</button><button type="button" data-l="km" aria-pressed="false">Kleine Mahlzeit</button></div><div class="quick"><label class="sr" for="rec-q">Rezepte suchen</label><input id="rec-q" type="search" placeholder="Rezept oder Zutat suchen"><button class="iconbtn needs-write" type="button" data-act="newrecipe" aria-label="Neues Rezept" data-icon="plus"></button></div>
       <div class="catbar" id="rec-cats" role="group" aria-label="Kategorien"></div>
       <div class="fchips"><button type="button" class="fchip" id="f-have" aria-pressed="false">Was ist noch da?</button><button type="button" class="fchip" id="f-rnd" aria-pressed="false"><span data-icon="shuffle"></span>Zufällig</button><button type="button" class="fchip ico" id="f-remix" aria-label="Neu mischen" title="Neu mischen" hidden><span data-icon="sync"></span></button></div>
       <div class="havebox" id="have-box" hidden>
@@ -729,6 +747,8 @@ const cfg = () => S.cfg || {};
 const goal = () => Object.assign({}, DEF.goal, cfg().goal || {});
 const wasteCfg = () => { const w = cfg().waste || {}; return Object.assign({}, DEF.waste, w, { types: Object.assign({}, DEF.waste.types, w.types || {}) }); };
 const catName = () => ((cfg().cat || {}).name || 'Katzi');
+/* Genitiv: „Niklas’ Planer“, „Isabells Planer“ */
+const genOf = n => (/[sßxz]$/i.test(n) ? n + '’' : n + 's');
 function memberName(k) { const m = (cfg().members || {})[k]; return (m && m.name) || (k === 'niklas' ? 'Niklas' : k === 'isabell' ? 'Isabell' : ''); }
 function localMe() { try { return JSON.parse(localStorage.getItem('uz-me') || '{}'); } catch (e) { return {}; } }
 const myPrefs = () => Object.assign({}, localMe(), S.me || {});
@@ -1017,7 +1037,8 @@ function detectCat(name) {
   return 'sonst';
 }
 const STAPLES = ['salz', 'pfeffer', 'öl', 'olivenöl', 'sonnenblumenöl', 'rapsöl', 'zucker', 'mehl', 'wasser', 'essig', 'paprikapulver', 'oregano', 'zimt', 'currypulver', 'kreuzkümmel', 'chilipulver', 'muskat', 'rosmarin', 'thymian', 'backpulver', 'brühe', 'gemüsebrühe'];
-const isStaple = n => { const l = normName(n); return STAPLES.includes(l) || /^(salz|pfeffer)\b/.test(l); };
+/* Proteinpulver hält lange: kommt nicht bei jedem Shake auf die Liste, sondern über den Vorrat */
+const isStaple = n => { const l = normName(n); return STAPLES.includes(l) || /^(salz|pfeffer)\b/.test(l) || /proteinpulver|whey|flexpresso/.test(l); };
 
 /* ---------- Mengen & Zutaten ---------- */
 const UNITMAP = { g: 'g', gr: 'g', gramm: 'g', kg: 'kg', ml: 'ml', l: 'l', liter: 'l', el: 'EL', tl: 'TL', prise: 'Prise', prisen: 'Prise', stk: 'Stk.', 'stk.': 'Stk.', stück: 'Stk.', dose: 'Dose', dosen: 'Dose', pck: 'Pck.', 'pck.': 'Pck.', packung: 'Pck.', packungen: 'Pck.', päckchen: 'Pck.', becher: 'Becher', bund: 'Bund', zehe: 'Zehe', zehen: 'Zehe', scheibe: 'Scheibe', scheiben: 'Scheibe', glas: 'Glas', gläser: 'Glas', flasche: 'Flasche', flaschen: 'Flasche', tasse: 'Tasse', tassen: 'Tasse', msp: 'Msp.', 'msp.': 'Msp.', handvoll: 'Handvoll', zweig: 'Zweig', zweige: 'Zweig', kugel: 'Kugel', würfel: 'Würfel', blatt: 'Blatt', blätter: 'Blatt', stange: 'Stange', stangen: 'Stange', kopf: 'Kopf', beutel: 'Beutel', netz: 'Netz' };
@@ -1304,6 +1325,7 @@ function renderAll() {
   renderTopNote();
   if (S.avail !== 'ok') return;
   runStanding();
+  runRecipePack();
   if (S.tab === 'heute') renderHeute();
   else if (S.tab === 'kal') renderKal();
   else if (S.tab === 'einkauf') renderShop();
@@ -1334,7 +1356,7 @@ function renderBand() {
   $('#hello').textContent = titles[S.sub || S.tab] || 'Unser Zuhause';
   let sub = fmtLong(today());
   if (S.tab === 'einkauf') { const n = S.shop.filter(x => !x.k).length; sub = n ? `${n} ${n === 1 ? 'Sache' : 'Sachen'} auf der Liste` : 'Die Liste ist leer'; }
-  if (S.tab === 'essen') { const m = S.meals.find(x => x.day === today()); sub = m && m.title ? `Heute gibt's: ${m.title}` : 'Heute ist noch nichts geplant'; }
+  if (S.tab === 'essen') { const m = mealOf(today()); sub = m && m.title ? `Heute gibt's: ${m.title}` : 'Heute ist noch nichts geplant'; }
   if (S.tab === 'mehr' && S.avail === 'ok') sub = mehrSub();
   $('#subline').textContent = sub;
   $('#prog').hidden = S.tab !== 'heute';
@@ -1469,7 +1491,7 @@ function calItems(from, to) {
     }
   }
   for (const p of wasteDates()) if (p[0] >= from && p[0] <= to) out.push({ day: p[0], time: null, title: WASTE[p[1]].name, kind: 'waste', c: WASTE[p[1]].color, src: 'Müllabfuhr', wt: p[1], id: `w:${p[0]}:${p[1]}` });
-  for (const m of S.meals) if (m.day >= from && m.day <= to && m.title) out.push({ day: m.day, time: null, title: 'Essen: ' + m.title, kind: 'meal', c: 'var(--orange)', src: 'Essensplan', id: m.day });
+  for (const m of S.meals) if (slotOf(m) === 'main' && m.day >= from && m.day <= to && m.title) out.push({ day: m.day, time: null, title: 'Essen: ' + m.title, kind: 'meal', c: 'var(--orange)', src: 'Essensplan', id: m.day });
   for (const d of deadlineList()) if (d.date >= from && d.date <= to) out.push({ day: d.date, time: null, title: d.kind === 'con' ? `Kündigungsfrist: ${d.name}` : d.title, kind: 'frist', c: '#7A5CB8', src: d.src, id: d.id });
   return out;
 }
@@ -1495,7 +1517,7 @@ function syncLine() {
     const home = !g.home && st.ok ? '<br><small>Kalender „Zuhause“ noch nicht gefunden – leg ihn in Google an und teile ihn mit Isabell.</small>' : '';
     return `<div class="syncline"><span>${info}${err ? `<br><span class="err">${esc(err)}</span>` : ''}${home}</span>${btn}</div>`;
   }
-  return st.at ? `<div class="syncline"><span>Termine aus Google: Stand ${esc(when)}<br><small>Den Abgleich übernimmt ${esc(memberName('niklas'))}s Planer.</small></span></div>` : '';
+  return st.at ? `<div class="syncline"><span>Termine aus Google: Stand ${esc(when)}<br><small>Den Abgleich übernimmt ${esc(genOf(memberName('niklas')))} Planer.</small></span></div>` : '';
 }
 function renderKal() {
   const t0 = today();
@@ -1581,14 +1603,26 @@ function renderEssen() {
   $('#essen-search').hidden = S.essen !== 'rezepte';
   if (S.essen === 'plan') renderWeek(); else renderRecipes();
 }
-const mealOf = d => S.meals.find(m => m.day === d) || null;
+/* Wochenplan: je Tag Frühstück, Kleine Mahlzeit und Hauptgericht. Das Hauptgericht liegt wie bisher unter meals/<Tag>,
+   die anderen unter meals/<Tag>_fr bzw. meals/<Tag>_km mit Feld slot */
+const MSLOTS = [['fr', 'Frühstück'], ['km', 'Kleine Mahlzeit'], ['main', 'Hauptgericht']];
+const slotOf = m => (m && (m.slot === 'fr' || m.slot === 'km') ? m.slot : 'main');
+const slotLabel = s => (MSLOTS.find(x => x[0] === s) || MSLOTS[2])[1];
+const mealKey = (d, slot) => (slot === 'fr' || slot === 'km' ? `${d}_${slot}` : d);
+const mealOf = (d, slot) => S.meals.find(m => m.day === d && slotOf(m) === (slot || 'main')) || null;
+/* neues Dokument für einen Slot; beim Hauptgericht ohne Feld slot wie bisher */
+const mealDoc = (d, slot, o) => Object.assign({ day: d }, slot === 'fr' || slot === 'km' ? { slot } : {}, o);
 function renderWeek() {
   const ws = addDays(startOfWeek(today()), S.week * 7);
   const label = S.week === 0 ? 'Diese Woche' : S.week === 1 ? 'Nächste Woche' : S.week === -1 ? 'Letzte Woche' : `${fmtShort(ws)} – ${fmtShort(addDays(ws, 6))}`;
   let h = `<div class="calhead"><button type="button" class="iconbtn alt" data-act="weekprev" aria-label="Vorige Woche">${ICON.left}</button><h3>${esc(label)}</h3><button type="button" class="iconbtn alt" data-act="weeknext" aria-label="Nächste Woche">${ICON.right}</button></div><div class="list">`;
   for (let i = 0; i < 7; i++) {
-    const d = addDays(ws, i); const m = mealOf(d); const dd = parseD(d);
-    h += `<button type="button" class="weekrow${d === today() ? ' today' : ''}" data-act="pickmeal" data-d="${d}"><span class="d">${WDS[dow(d)]}<small>${dd.getDate()}.${dd.getMonth() + 1}.</small></span><span class="m${m && m.title ? '' : ' empty'}">${m && m.title ? esc(m.title) + (m.rid && m.serv ? `<small> · ${m.serv} Portionen${m.listed ? ' · auf der Liste' : ''}</small>` : '') : 'Noch nichts geplant'}</span>${ICON.right}</button>`;
+    const d = addDays(ws, i); const dd = parseD(d);
+    h += `<div class="wday${d === today() ? ' today' : ''}"><div class="d">${WDS[dow(d)]}<small>${dd.getDate()}.${dd.getMonth() + 1}.</small></div><div class="wslots">${MSLOTS.map(([sl, lab]) => {
+      const m = mealOf(d, sl);
+      const more = m && m.rid && m.serv ? `<small> · ${m.serv} Portionen${m.listed ? ' · auf der Liste' : ''}</small>` : '';
+      return `<button type="button" class="wslot ws-${sl}" data-act="pickmeal" data-d="${d}" data-slot="${sl}" aria-label="${esc(lab)} am ${esc(fmtLong(d))}: ${m && m.title ? esc(m.title) : 'noch nichts geplant'}"><span class="sl">${esc(lab)}</span><span class="m${m && m.title ? '' : ' empty'}">${m && m.title ? esc(m.title) + more : 'Noch nichts geplant'}</span>${ICON.right}</button>`;
+    }).join('')}</div></div>`;
   }
   h += '</div>';
   const withR = S.meals.filter(m => m.day >= ws && m.day <= addDays(ws, 6) && m.rid && recipeById(m.rid));
@@ -1979,14 +2013,16 @@ function orderSheet(sid) {
   S.sheet.refresh = () => { const el = $('#ord'); if (el) el.innerHTML = render(); };
 }
 function weekShopSheet(ws) {
-  const meals = S.meals.filter(m => m.day >= ws && m.day <= addDays(ws, 6) && m.rid && recipeById(m.rid)).sort((a, b) => a.day.localeCompare(b.day));
+  const so = { fr: 0, km: 1, main: 2 };
+  const meals = S.meals.filter(m => m.day >= ws && m.day <= addDays(ws, 6) && m.rid && recipeById(m.rid)).sort((a, b) => a.day.localeCompare(b.day) || so[slotOf(a)] - so[slotOf(b)]);
+  const byDay = groupBy(meals, 'day');
   const items = aggregate([].concat(...meals.map(m => scaleIng(recipeById(m.rid), m.serv).map(i => Object.assign(i, { src: recipeById(m.rid).title })))));
-  const html = `<p class="hint">${meals.map(m => `${esc(WDS[dow(m.day)])}: ${esc(m.title)}`).join(' · ')}</p><p class="hint">${S.stock.length ? 'Was laut Vorrat schon da ist, hat keinen Haken. ' : ''}Haken weg bei allem, was ihr schon habt.</p><div class="list">${items.map((it, i) => ingRow(it, i, 'data-ii', false, stockInfo(it))).join('')}</div><div class="actions needs-write"><button type="button" class="btn warm" id="wk-add">Auf die Einkaufsliste</button></div>`;
+  const html = `<p class="hint">${Object.keys(byDay).sort().map(d => `${esc(WDS[dow(d)])}: ${byDay[d].map(m => esc(m.title)).join(', ')}`).join(' · ')}</p><p class="hint">${S.stock.length ? 'Was laut Vorrat schon da ist, hat keinen Haken. ' : ''}Haken weg bei allem, was ihr schon habt.</p><div class="list">${items.map((it, i) => ingRow(it, i, 'data-ii', false, stockInfo(it))).join('')}</div><div class="actions needs-write"><button type="button" class="btn warm" id="wk-add">Auf die Einkaufsliste</button></div>`;
   openSheet('Zutaten der Woche', html, b => {
     $('#wk-add', b).onclick = async () => {
       const sel = $$('[data-ii]', b).filter(x => x.checked).map(x => items[+x.dataset.ii]);
       if (sel.length) await addItems(sel);
-      for (const m of meals) if (!m.listed) await put('meals/' + m.day, Object.assign(stripId(m), { listed: true }));
+      for (const m of meals) if (!m.listed) await put('meals/' + m.id, Object.assign(stripId(m), { listed: true }));
       closeSheet(); toast(sel.length ? `${sel.length} Zutaten auf der Liste` : 'Nichts hinzugefügt');
     };
   });
@@ -1994,32 +2030,36 @@ function weekShopSheet(ws) {
 
 /* ---------- Essen & Rezepte ---------- */
 /* Tipp auf einen Tag im Wochenplan: Rezept geplant → Rezept ansehen, sonst auswählen */
-function openPlanned(day) {
-  const m = mealOf(day);
-  if (m && m.rid && recipeById(m.rid)) recipeSheet(m.rid, { day });
-  else mealSheet(day);
+function openPlanned(day, slot) {
+  const m = mealOf(day, slot);
+  if (m && m.rid && recipeById(m.rid)) recipeSheet(m.rid, { day, slot });
+  else mealSheet(day, slot);
 }
-function mealSheet(day) {
-  const m = mealOf(day);
+/* Auswahl für einen Tag und eine Mahlzeit; gezeigt werden nur Rezepte der passenden Liste */
+function mealSheet(day, slot) {
+  slot = slot === 'fr' || slot === 'km' ? slot : 'main';
+  const key = mealKey(day, slot);
+  const m = mealOf(day, slot);
   let serv = (m && m.serv) || 2;
-  const list = S.recipes.slice().sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || byTitle(a, b));
+  const list = S.recipes.filter(r => inList(r, slot)).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || byTitle(a, b));
+  const ph = slot === 'fr' ? 'z. B. Brötchen vom Bäcker' : slot === 'km' ? 'z. B. Reste, Obst' : 'z. B. Reste, Essen gehen';
   const hasRec = !!(m && m.rid && recipeById(m.rid));
   const html = `<p class="hint" style="margin-top:0">${m && m.title ? `Geplant: <b>${esc(m.title)}</b>` : 'Noch nichts geplant.'}</p>
 ${m ? `<div class="actions" style="margin-top:8px">${hasRec ? `<button type="button" class="btn alt" data-act="openrecipe" data-id="${esc(m.rid)}" data-day="${esc(day)}">Rezept ansehen</button>` : ''}<button type="button" class="btn ghost needs-write" id="ms-del">Aus dem Plan nehmen</button></div>` : ''}
 <div class="stepper needs-write" style="margin:14px 0 10px"><button type="button" data-st="-1" aria-label="Weniger Portionen">−</button><span id="ms-serv">${serv} Portionen</span><button type="button" data-st="1" aria-label="Mehr Portionen">+</button></div>
-<label class="field needs-write"><span>Etwas Eigenes eintragen</span><div class="quick" style="margin:0"><input id="ms-free" placeholder="z. B. Reste, Essen gehen" value="${m && !m.rid && m.title ? esc(m.title) : ''}"><button type="button" class="iconbtn" id="ms-freeok" aria-label="Übernehmen">${ICON.check}</button></div></label>
-<label class="field"><span>${hasRec ? 'Anderes Rezept wählen' : 'Rezept wählen'}</span><input id="ms-q" type="search" placeholder="Suchen …"></label>
+<label class="field needs-write"><span>Etwas Eigenes eintragen</span><div class="quick" style="margin:0"><input id="ms-free" placeholder="${ph}" value="${m && !m.rid && m.title ? esc(m.title) : ''}"><button type="button" class="iconbtn" id="ms-freeok" aria-label="Übernehmen">${ICON.check}</button></div></label>
+<label class="field"><span>${hasRec ? 'Anderes Rezept wählen' : 'Rezept wählen'}${slot === 'main' ? '' : ` <small class="opt">aus der Liste „${esc(slotLabel(slot))}“</small>`}</span><input id="ms-q" type="search" placeholder="Suchen …"></label>
 <div class="list" id="ms-list"></div>`;
-  openSheet(fmtLong(day), html, b => {
-    const draw = () => { const q = $('#ms-q', b).value.trim().toLowerCase(); $('#ms-list', b).innerHTML = list.filter(r => !q || r.title.toLowerCase().includes(q)).map(r => `<button type="button" class="rcard needs-write" data-rid="${esc(r.id)}"><b>${r.fav ? '★ ' : ''}${esc(r.title)}</b><small>${(r.ing || []).length} Zutaten</small></button>`).join('') || '<div class="empty">Kein Rezept gefunden.</div>'; };
+  openSheet(`${slotLabel(slot)} · ${fmtShort(day)}`, html, b => {
+    const draw = () => { const q = $('#ms-q', b).value.trim().toLowerCase(); $('#ms-list', b).innerHTML = list.filter(r => !q || r.title.toLowerCase().includes(q)).map(r => { const t = recTimeTxt(r); return `<button type="button" class="rcard needs-write" data-rid="${esc(r.id)}"><b>${r.fav ? '★ ' : ''}${esc(r.title)}</b><small>${t ? esc(t) + ' · ' : ''}${(r.ing || []).length} ${(r.ing || []).length === 1 ? 'Zutat' : 'Zutaten'}</small></button>`; }).join('') || `<div class="empty">${list.length ? 'Kein Rezept gefunden.' : 'In dieser Liste sind noch keine Rezepte.'}</div>`; };
     draw(); $('#ms-q', b).oninput = draw;
     $('#ms-free', b).onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('#ms-freeok', b).click(); } };
     b.onclick = async ev => {
-      const st = ev.target.closest('[data-st]'); if (st) { serv = Math.max(1, Math.min(12, serv + (+st.dataset.st))); $('#ms-serv', b).textContent = serv + ' Portionen'; if (m && m.rid) await put('meals/' + day, Object.assign(stripId(m), { serv })); return; }
+      const st = ev.target.closest('[data-st]'); if (st) { serv = Math.max(1, Math.min(12, serv + (+st.dataset.st))); $('#ms-serv', b).textContent = serv + ' Portionen'; if (m && m.rid) await put('meals/' + key, Object.assign(stripId(m), { serv })); return; }
       const r = ev.target.closest('[data-rid]');
-      if (r) { const rec = recipeById(r.dataset.rid); if (rec && await put('meals/' + day, { day, rid: rec.id, title: rec.title, serv, by: meId(), at: nowIso(), listed: false })) { closeSheet(); toast(`${fmtShort(day)}: ${rec.title}`); } return; }
-      if (ev.target.closest('#ms-freeok')) { const v = $('#ms-free', b).value.trim(); if (!v) return; if (await put('meals/' + day, { day, rid: null, title: v, serv: null, by: meId(), at: nowIso(), listed: false })) closeSheet(); return; }
-      if (ev.target.closest('#ms-del')) { const old = m && stripId(m); if (await del('meals/' + day)) { closeSheet(); if (old) toast('Entfernt', () => put('meals/' + day, old)); } }
+      if (r) { const rec = recipeById(r.dataset.rid); if (rec && await put('meals/' + key, mealDoc(day, slot, { rid: rec.id, title: rec.title, serv, by: meId(), at: nowIso(), listed: false }))) { closeSheet(); toast(`${fmtShort(day)}: ${rec.title}`); } return; }
+      if (ev.target.closest('#ms-freeok')) { const v = $('#ms-free', b).value.trim(); if (!v) return; if (await put('meals/' + key, mealDoc(day, slot, { rid: null, title: v, serv: null, by: meId(), at: nowIso(), listed: false }))) closeSheet(); return; }
+      if (ev.target.closest('#ms-del')) { const old = m && stripId(m); if (await del('meals/' + key)) { closeSheet(); if (old) toast('Entfernt', () => put('meals/' + key, old)); } }
     };
   });
 }
@@ -2027,7 +2067,11 @@ function recipeSheet(id, opt) {
   const r0 = recipeById(id); if (!r0) return;
   /* Aus dem Wochenplan geöffnet: Tag merken, solange dort noch dieses Rezept steht */
   const day = (opt && opt.day) || null;
-  const pm = () => { const m = day ? mealOf(day) : null; return m && m.rid === id ? m : null; };
+  const slot = opt && (opt.slot === 'fr' || opt.slot === 'km') ? opt.slot : 'main';
+  const key = day ? mealKey(day, slot) : null;
+  const pm = () => { const m = day ? mealOf(day, slot) : null; return m && m.rid === id ? m : null; };
+  /* „In den Wochenplan“: als welche Mahlzeit? Vorgabe ist die gerade offene Rezeptliste, sonst die erste Liste des Rezepts */
+  let pslot = inList(r0, S.recList || 'main') ? (S.recList || 'main') : recLists(r0)[0];
   let serv = (pm() && pm().serv) || r0.serv || 2, pickDay = false;
   const render = () => {
     const r = recipeById(id); if (!r) return '<div class="empty">Das Rezept wurde gelöscht.</div>';
@@ -2036,15 +2080,15 @@ function recipeSheet(id, opt) {
     const days = []; for (let i = 0; i < 14; i++) days.push(addDays(today(), i));
     const mt = haveActive() ? haveMatcher(haveList()) : null;
     const cookN = cookPlan(ing).length;
-    const t = recTime(r); const meta = [t ? `${t} Min.` : null].concat(recCats(r)).filter(Boolean).join(' · ');
+    const meta = [recTimeTxt(r)].concat(recCats(r)).filter(Boolean).join(' · ');
     const head = `${r.img && r.img.id ? `<div class="rhead"><img src="${esc(blobUrl(r.img))}" alt="Foto: ${esc(r.title)}"><button type="button" class="linkbtn needs-write" id="rs-imgdel">Foto entfernen</button></div>` : ''}${meta ? `<p class="hint" style="margin:0 2px 6px">${esc(meta)}</p>` : ''}<div class="actions rphoto"><a class="chipbtn" href="${esc(webImgUrl(r))}" target="_blank" rel="noopener">${ICON.image} Fotos im Netz ansehen</a>${S.assets && !APP ? `<label class="chipbtn filebtn needs-write">${ICON.camera} ${r.img ? 'Foto ändern' : 'Eigenes Foto'}<input type="file" accept="image/*" id="rs-file"></label>` : ''}</div>`;
-    const plan = m ? `<div class="card plancard"><div class="pl">${ICON.cal}<span><b>Geplant für ${esc(fmtLong(day))}</b>${m.listed ? '<small>✓ Die Zutaten stehen schon auf der Einkaufsliste.</small>' : ''}</span></div><div class="plact needs-write"><button type="button" class="linkbtn" id="rs-swap">Anderes Gericht</button><button type="button" class="linkbtn" id="rs-unplan">Aus dem Plan nehmen</button></div></div>` : '';
+    const plan = m ? `<div class="card plancard"><div class="pl">${ICON.cal}<span><b>${slot === 'main' ? 'Geplant' : `Als ${esc(slotLabel(slot))} geplant`} für ${esc(fmtLong(day))}</b>${m.listed ? '<small>✓ Die Zutaten stehen schon auf der Einkaufsliste.</small>' : ''}</span></div><div class="plact needs-write"><button type="button" class="linkbtn" id="rs-swap">Anderes Gericht</button><button type="button" class="linkbtn" id="rs-unplan">Aus dem Plan nehmen</button></div></div>` : '';
     return plan + head + `<div class="stepper"><button type="button" data-st="-1" aria-label="Weniger Portionen">−</button><span>${serv} Portionen</span><button type="button" data-st="1" aria-label="Mehr Portionen">+</button></div>
 <div class="sec"><h3>Zutaten</h3><span class="cnt">Haken = kaufen</span></div>
 <div class="list">${ing.map((i, k) => ingRow(i, k, 'data-ri', !!mt && !pantry(i.n) && mt(i.n).length > 0, stockInfo(i))).join('') || '<div class="empty">Keine Zutaten eingetragen.</div>'}</div>
 <div class="actions needs-write"><button type="button" class="btn warm" id="rs-add">Auf die Einkaufsliste</button>${m ? '' : '<button type="button" class="btn alt" id="rs-plan">In den Wochenplan</button>'}</div>
 ${cookN ? `<div class="actions needs-write" style="margin-top:8px"><button type="button" class="chipbtn" id="rs-cook">${ICON.jar} Gekocht? ${cookN} ${cookN === 1 ? 'Zutat' : 'Zutaten'} aus dem Vorrat abziehen</button></div>` : ''}
-${pickDay ? `<div class="card" style="margin-top:10px"><b>An welchem Tag?</b><div class="seg" style="margin-top:8px">${days.map(d => `<button type="button" data-pd="${d}">${esc(relDay(d))}</button>`).join('')}</div></div>` : ''}
+${pickDay ? `<div class="card" style="margin-top:10px"><b>An welchem Tag?</b>${recLists(r).length > 1 ? `<div class="seg" style="margin-top:8px" role="group" aria-label="Als welche Mahlzeit?">${recLists(r).map(l => `<button type="button" data-ps="${l}" aria-pressed="${pslot === l}">${esc(slotLabel(l))}</button>`).join('')}</div>` : `<small class="hint" style="display:block;margin-top:2px">als ${esc(slotLabel(pslot))}</small>`}<div class="seg" style="margin-top:8px">${days.map(d => `<button type="button" data-pd="${d}">${esc(relDay(d))}</button>`).join('')}</div></div>` : ''}
 ${r.steps ? `<div class="sec"><h3>Zubereitung</h3></div><div class="card" style="white-space:pre-wrap;line-height:1.55">${esc(r.steps)}</div>` : ''}
 ${r.air ? `<div class="sec"><h3>Im Airfryer</h3></div><div class="card aircard"><div style="white-space:pre-wrap;line-height:1.55">${esc(r.air)}</div><p class="hint" style="margin:8px 0 0">Zeiten können je nach Gerät etwas abweichen.</p></div>` : ''}
 <div class="actions needs-write"><button type="button" class="btn ghost" id="rs-fav">${r.fav ? '★ Favorit' : '☆ Favorit'}</button><button type="button" class="btn ghost" data-act="editrecipe" data-id="${esc(id)}">Bearbeiten</button><button type="button" class="btn danger" id="rs-del">Rezept löschen</button></div>`;
@@ -2059,17 +2103,17 @@ ${r.air ? `<div class="sec"><h3>Im Airfryer</h3></div><div class="card aircard">
       if (st) {
         const nv = Math.max(1, Math.min(12, serv + (+st.dataset.st))); if (nv === serv) return;
         serv = nv; box.innerHTML = render();
-        const pmeal = pm(); if (pmeal && !S.readOnly) await put('meals/' + day, Object.assign(stripId(pmeal), { serv }));
+        const pmeal = pm(); if (pmeal && !S.readOnly) await put('meals/' + key, Object.assign(stripId(pmeal), { serv }));
         return;
       }
       if (ev.target.closest('#rs-add')) {
         const ing = scaleIng(r, serv); const sel = $$('[data-ri]', box).filter(x => x.checked).map(x => Object.assign(ing[+x.dataset.ri], { src: [r.title] }));
         if (!sel.length) { toast('Nichts ausgewählt'); return; }
         await addItems(sel);
-        const pmeal = pm(); if (pmeal && !pmeal.listed) await put('meals/' + day, Object.assign(stripId(pmeal), { listed: true }));
+        const pmeal = pm(); if (pmeal && !pmeal.listed) await put('meals/' + key, Object.assign(stripId(pmeal), { listed: true }));
         closeSheet(); toast(`${sel.length} Zutaten für ${r.title} auf der Liste`); return;
       }
-      if (ev.target.closest('#rs-swap')) { mealSheet(day); return; }
+      if (ev.target.closest('#rs-swap')) { mealSheet(day, slot); return; }
       if (ev.target.closest('#rs-cook')) {
         const n = await cookDeduct(scaleIng(r, serv));
         if (n) setTimeout(() => { if ($('#rs') === box) box.innerHTML = render(); }, 350);
@@ -2077,12 +2121,14 @@ ${r.air ? `<div class="sec"><h3>Im Airfryer</h3></div><div class="card aircard">
       }
       if (ev.target.closest('#rs-unplan')) {
         const pmeal = pm(); if (!pmeal) return; const old = stripId(pmeal);
-        if (await del('meals/' + day)) { closeSheet(); toast(`${fmtShort(day)}: aus dem Plan genommen`, () => put('meals/' + day, old)); }
+        if (await del('meals/' + key)) { closeSheet(); toast(`${fmtShort(day)}: aus dem Plan genommen`, () => put('meals/' + key, old)); }
         return;
       }
       if (ev.target.closest('#rs-plan')) { pickDay = !pickDay; box.innerHTML = render(); return; }
+      const ps = ev.target.closest('[data-ps]');
+      if (ps) { pslot = ps.dataset.ps; box.innerHTML = render(); return; }
       const pd = ev.target.closest('[data-pd]');
-      if (pd) { const d = pd.dataset.pd; if (await put('meals/' + d, { day: d, rid: id, title: r.title, serv, by: meId(), at: nowIso(), listed: false })) { closeSheet(); toast(`${fmtShort(d)}: ${r.title}`); } return; }
+      if (pd) { const d = pd.dataset.pd; if (await put('meals/' + mealKey(d, pslot), mealDoc(d, pslot, { rid: id, title: r.title, serv, by: meId(), at: nowIso(), listed: false }))) { closeSheet(); toast(`${fmtShort(d)}${pslot === 'main' ? '' : ` (${slotLabel(pslot)})`}: ${r.title}`); } return; }
       if (ev.target.closest('#rs-fav')) { await put('recipes/' + id, Object.assign(stripId(r), { fav: !r.fav })); return; }
       if (ev.target.closest('#rs-del')) { const old = stripId(r); if (await del('recipes/' + id)) { closeSheet(); toast(`${old.title} gelöscht`, () => put('recipes/' + id, old)); } }
     };
@@ -2092,14 +2138,19 @@ ${r.air ? `<div class="sec"><h3>Im Airfryer</h3></div><div class="card aircard">
 function recipeForm(id) {
   const r = id ? recipeById(id) : null;
   const picked = r ? recCats(r) : [];
+  /* Listen: Hauptgerichte, Frühstück, Kleine Mahlzeit – ein Rezept kann in mehreren stehen */
+  const lists = r ? recLists(r).slice() : [S.essen === 'rezepte' && S.recList ? S.recList : 'main'];
   const catChips = () => { const list = allRcats().filter(c => c !== RCAT_FAST); picked.forEach(c => { if (!list.includes(c)) list.push(c); }); return list.map(c => `<button type="button" data-pc="${esc(c)}" aria-pressed="${picked.includes(c)}">${esc(c)}</button>`).join(''); };
   const ingText = r ? (r.ing || []).map(i => [i.a != null ? fmtNum(i.a) : '', i.u || '', i.n].filter(Boolean).join(' ')).join('\n') : '';
   const html = `<label class="field"><span>Name</span><input id="rf-title" value="${esc(r ? r.title : '')}" placeholder="z. B. Lasagne" ${r ? '' : 'autofocus'}></label>
 <label class="field"><span>Für wie viele Portionen?</span><input type="number" inputmode="numeric" min="1" max="12" id="rf-serv" value="${r ? r.serv || 2 : 2}"></label>
+<div class="field"><span>In welche Liste?</span><div class="catpick" id="rf-lists">${RLISTS.map(([k, lab]) => `<button type="button" data-pl="${k}" aria-pressed="${lists.includes(k)}">${esc(lab)}</button>`).join('')}</div></div>
 <label class="field"><span>Zutaten – eine pro Zeile</span><textarea id="rf-ing" placeholder="250 g Spaghetti&#10;1 Dose gehackte Tomaten&#10;2 Zwiebeln&#10;Salz">${esc(ingText)}</textarea></label>
 <div class="prev" id="rf-prev"></div>
 <label class="field"><span>Zubereitung (optional)</span><textarea id="rf-steps">${esc(r ? r.steps || '' : '')}</textarea></label>
-<label class="field"><span>Zubereitungszeit in Minuten (optional)</span><input type="number" inputmode="numeric" min="1" max="600" id="rf-time" value="${r && recTime(r) ? recTime(r) : ''}" placeholder="z. B. 25"></label>
+<div class="row2"><label class="field"><span>Zeit insgesamt <small class="opt">Min.</small></span><input type="number" inputmode="numeric" min="1" max="600" id="rf-time" value="${r && recTime(r) ? recTime(r) : ''}" placeholder="z. B. 25"></label>
+<label class="field"><span>Davon Arbeit <small class="opt">Min.</small></span><input type="number" inputmode="numeric" min="1" max="600" id="rf-work" value="${r && +r.work > 0 ? +r.work : ''}" placeholder="optional"></label></div>
+<p class="hint" style="margin:-4px 2px 10px">Arbeit = was ihr selbst tut, während Ofen oder Airfryer laufen dürfen.</p>
 <div class="field"><span>Kategorien (optional)</span><div class="catpick" id="rf-cats">${catChips()}</div>
 <div class="quick" style="margin-top:8px"><label class="sr" for="rf-newcat">Eigene Kategorie</label><input id="rf-newcat" placeholder="Eigene Kategorie, z. B. Grillen" enterkeyhint="done"><button type="button" class="iconbtn" id="rf-addcat" aria-label="Kategorie hinzufügen">${ICON.plus}</button></div>
 <p class="hint" style="margin:6px 2px 0">„Schnelle Küche“ kommt automatisch dazu, wenn die Zeit höchstens 30 Minuten beträgt.</p></div>
@@ -2108,6 +2159,11 @@ function recipeForm(id) {
   openSheet(r ? 'Rezept bearbeiten' : 'Neues Rezept', html, b => {
     const prev = () => { const lines = $('#rf-ing', b).value.split('\n').map(parseIng).filter(Boolean); $('#rf-prev', b).innerHTML = lines.slice(0, 30).map(i => `<span>${esc([fmtQty(i.a, i.u), i.n].filter(Boolean).join(' '))} · ${esc(catLabel(i.c))}</span>`).join(''); };
     $('#rf-ing', b).oninput = prev; prev();
+    $('#rf-lists', b).onclick = ev => {
+      const x = ev.target.closest('[data-pl]'); if (!x) return; const k = x.dataset.pl; const i = lists.indexOf(k);
+      if (i >= 0 && lists.length === 1) { toast('Mindestens eine Liste braucht das Rezept.'); return; }
+      if (i >= 0) lists.splice(i, 1); else lists.push(k); x.setAttribute('aria-pressed', String(i < 0));
+    };
     $('#rf-cats', b).onclick = ev => { const x = ev.target.closest('[data-pc]'); if (!x) return; const c = x.dataset.pc; const i = picked.indexOf(c); if (i >= 0) picked.splice(i, 1); else picked.push(c); x.setAttribute('aria-pressed', String(i < 0)); };
     const addCat = () => { const inp = $('#rf-newcat', b); const c = rcatName(inp.value); inp.value = ''; if (!c || c === RCAT_FAST) return; if (!picked.includes(c)) picked.push(c); $('#rf-cats', b).innerHTML = catChips(); };
     $('#rf-addcat', b).onclick = addCat;
@@ -2115,9 +2171,13 @@ function recipeForm(id) {
     $('#rf-save', b).onclick = async () => {
       const title = $('#rf-title', b).value.trim(); if (!title) { $('#rf-title', b).classList.add('bad'); $('#rf-title', b).focus(); return; }
       const ing = $('#rf-ing', b).value.split('\n').map(parseIng).filter(Boolean).map(i => ({ a: i.a, u: i.u, n: i.n, c: i.c }));
-      const doc = Object.assign(r ? stripId(r) : { by: meId(), at: nowIso(), fav: false }, { title, serv: Math.max(1, Math.min(12, parseInt($('#rf-serv', b).value, 10) || 2)), ing, steps: $('#rf-steps', b).value.trim(), tags: picked.slice(), air: $('#rf-air', b).value.trim() || null, time: Math.max(0, Math.min(600, parseInt($('#rf-time', b).value, 10) || 0)) || null });
+      const time = Math.max(0, Math.min(600, parseInt($('#rf-time', b).value, 10) || 0)) || null;
+      const work = Math.max(0, Math.min(600, parseInt($('#rf-work', b).value, 10) || 0)) || null;
+      if (work && time && work > time) { $('#rf-work', b).classList.add('bad'); $('#rf-work', b).focus(); toast('Die Arbeit dauert länger als die Zeit insgesamt.'); return; }
+      const meal = RLISTS.map(x => x[0]).filter(k => lists.includes(k));
+      const doc = Object.assign(r ? stripId(r) : { by: meId(), at: nowIso(), fav: false }, { title, serv: Math.max(1, Math.min(12, parseInt($('#rf-serv', b).value, 10) || 2)), ing, steps: $('#rf-steps', b).value.trim(), tags: picked.slice(), air: $('#rf-air', b).value.trim() || null, time, work, meal });
       const rid = id || nid();
-      if (await put('recipes/' + rid, doc)) { closeSheet(); toast(r ? 'Rezept gespeichert' : `${title} angelegt`); if (!r) { S.essen = 'rezepte'; schedule(); } }
+      if (await put('recipes/' + rid, doc)) { closeSheet(); toast(r ? 'Rezept gespeichert' : `${title} angelegt`); if (!r) { S.essen = 'rezepte'; if (!meal.includes(S.recList || 'main')) { S.recList = meal[0]; S.recCat = ''; saveRecFilter(); } schedule(); } }
     };
   });
 }
@@ -2141,7 +2201,7 @@ function drawGoogle() {
   const gc = cfg().gcal || {}; const confs = gc.cals || {}; const st = S.sstate || {};
   const cals = (st.cals || []).slice();
   for (const id of Object.keys(confs)) if (!cals.some(c => c.id === id)) cals.push({ id, name: confs[id].name || id });
-  if (!S.owner) { box.innerHTML = `<p class="hint">Den Abgleich mit Google übernimmt ${esc(memberName('niklas'))}s Planer.${st.at ? ` Letzter Stand: ${esc(relLow(dstr(new Date(st.at))))}, ${esc(timeOf(st.at))} Uhr.` : ''}</p>`; return; }
+  if (!S.owner) { box.innerHTML = `<p class="hint">Den Abgleich mit Google übernimmt ${esc(genOf(memberName('niklas')))} Planer.${st.at ? ` Letzter Stand: ${esc(relLow(dstr(new Date(st.at))))}, ${esc(timeOf(st.at))} Uhr.` : ''}</p>`; return; }
   let h = syncLine();
   if (cals.length) {
     h += '<p class="hint">Welche Kalender soll der Planer zeigen, und wem gehören sie?</p>';
@@ -2210,21 +2270,21 @@ ${APP ? accountSec() : ''}
 /* ---------- Sonntagsplanung ---------- */
 function wizard() {
   if (S.readOnly) return;
-  S.wiz = { step: 1, start: planStart(), items: [] };
+  S.wiz = { step: 1, start: planStart(), items: [], slot: 'main' };
   openSheet('Wochenplanung', '<div id="wiz"></div>', b => {
     renderWiz();
     b.onchange = async ev => {
-      const sel = ev.target.closest('[data-wmeal]');
+      const sel = ev.target.closest('[data-wmeal]'); const sl = (S.wiz && S.wiz.slot) || 'main';
       if (sel) {
         const d = sel.dataset.wmeal, v = sel.value, fin = $(`[data-wfree="${d}"]`, b);
         if (v === '__free') { fin.hidden = false; fin.focus(); return; }
         fin.hidden = true;
-        if (!v) { if (mealOf(d)) await del('meals/' + d); return; }
-        const r = recipeById(v); if (r) await put('meals/' + d, { day: d, rid: v, title: r.title, serv: r.serv || 2, by: meId(), at: nowIso(), listed: false });
+        if (!v) { if (mealOf(d, sl)) await del('meals/' + mealKey(d, sl)); return; }
+        const r = recipeById(v); if (r) await put('meals/' + mealKey(d, sl), mealDoc(d, sl, { rid: v, title: r.title, serv: r.serv || 2, by: meId(), at: nowIso(), listed: false }));
         return;
       }
       const fr = ev.target.closest('[data-wfree]');
-      if (fr) { const d = fr.dataset.wfree, v = fr.value.trim(); if (v) await put('meals/' + d, { day: d, rid: null, title: v, serv: null, by: meId(), at: nowIso(), listed: false }); else if (mealOf(d)) await del('meals/' + d); }
+      if (fr) { const d = fr.dataset.wfree, v = fr.value.trim(); if (v) await put('meals/' + mealKey(d, sl), mealDoc(d, sl, { rid: null, title: v, serv: null, by: meId(), at: nowIso(), listed: false })); else if (mealOf(d, sl)) await del('meals/' + mealKey(d, sl)); }
     };
     b.onclick = async ev => {
       const w = S.wiz; if (!w) return;
@@ -2233,10 +2293,12 @@ function wizard() {
         if (nav.dataset.wadd) {
           const sel = $$('[data-wi]', b).filter(x => x.checked).map(x => w.items[+x.dataset.wi]);
           if (sel.length) { await addItems(sel); toast(`${sel.length} Zutaten auf der Liste`); }
-          for (let i = 0; i < 7; i++) { const m = mealOf(addDays(w.start, i)); if (m && m.rid && !m.listed) await put('meals/' + m.day, Object.assign(stripId(m), { listed: true })); }
+          for (let i = 0; i < 7; i++) for (const sl of MSLOTS) { const m = mealOf(addDays(w.start, i), sl[0]); if (m && m.rid && !m.listed) await put('meals/' + m.id, Object.assign(stripId(m), { listed: true })); }
         }
         w.step = +nav.dataset.wnav; renderWiz(); $('.sheet').scrollTop = 0; return;
       }
+      const ws = ev.target.closest('[data-wslot]');
+      if (ws) { w.slot = ws.dataset.wslot; renderWiz(); return; }
       const ww = ev.target.closest('[data-wwho]');
       if (ww) { const t = S.tasks.find(x => x.id === ww.dataset.wwho); if (t) { await put('tasks/' + t.id, Object.assign(stripId(t), { who: ww.dataset.v })); syncSoon(); } return; }
       if (ev.target.closest('[data-wfinish]')) { const start = w.start; const ok = await saveCfg({ planned: start }); closeSheet(); if (ok) celebrate(meId(), `Woche geplant – ${catName()} ist stolz auf euch!`); }
@@ -2249,12 +2311,15 @@ function renderWiz() {
   const days = []; for (let i = 0; i < 7; i++) days.push(addDays(w.start, i));
   let h = `<div class="steps" aria-label="Schritt ${w.step} von 4">${[1, 2, 3, 4].map(i => `<i class="${i <= w.step ? 'on' : ''}"></i>`).join('')}</div>`;
   if (w.step === 1) {
-    h += `<h3 class="wh">Was gibt's zu essen?</h3><p class="hint">Woche ab ${esc(fmtLong(w.start))}. Wählt für jeden Tag ein Rezept oder schreibt etwas Eigenes.</p>`;
-    const recs = S.recipes.slice().sort(byTitle);
-    h += days.map(d => { const m = mealOf(d); const free = m && !m.rid && m.title; return `<div class="field"><span>${esc(fmtShort(d))}</span><select data-wmeal="${d}" aria-label="Essen am ${esc(fmtLong(d))}"><option value="">– nichts geplant –</option>${recs.map(r => `<option value="${esc(r.id)}" ${m && m.rid === r.id ? 'selected' : ''}>${esc(r.title)}</option>`).join('')}<option value="__free" ${free ? 'selected' : ''}>Eigener Text …</option></select><input class="inp" data-wfree="${d}" placeholder="z. B. Reste, Essen gehen" value="${free ? esc(m.title) : ''}" ${free ? '' : 'hidden'}></div>`; }).join('');
+    const sl = w.slot || 'main';
+    h += `<h3 class="wh">Was gibt's zu essen?</h3><p class="hint">Woche ab ${esc(fmtLong(w.start))}. Wählt für jeden Tag ein Rezept oder schreibt etwas Eigenes – oben wechselt ihr zwischen den Mahlzeiten.</p>`;
+    h += `<div class="seg wizslot" role="group" aria-label="Mahlzeit">${MSLOTS.map(([k, lab]) => `<button type="button" data-wslot="${k}" aria-pressed="${sl === k}">${esc(lab)}</button>`).join('')}</div>`;
+    const recs = S.recipes.filter(r => inList(r, sl)).sort(byTitle);
+    const ph = sl === 'fr' ? 'z. B. Brötchen vom Bäcker' : sl === 'km' ? 'z. B. Reste, Obst' : 'z. B. Reste, Essen gehen';
+    h += days.map(d => { const m = mealOf(d, sl); const free = m && !m.rid && m.title; return `<div class="field"><span>${esc(fmtShort(d))}</span><select data-wmeal="${d}" aria-label="${esc(slotLabel(sl))} am ${esc(fmtLong(d))}"><option value="">– nichts geplant –</option>${recs.map(r => `<option value="${esc(r.id)}" ${m && m.rid === r.id ? 'selected' : ''}>${esc(r.title)}</option>`).join('')}<option value="__free" ${free ? 'selected' : ''}>Eigener Text …</option></select><input class="inp" data-wfree="${d}" placeholder="${ph}" value="${free ? esc(m.title) : ''}" ${free ? '' : 'hidden'}></div>`; }).join('');
     h += '<div class="actions"><button type="button" class="btn" data-wnav="2">Weiter</button></div>';
   } else if (w.step === 2) {
-    const meals = days.map(mealOf).filter(m => m && m.rid && recipeById(m.rid) && !m.listed);
+    const meals = [].concat(...days.map(d => MSLOTS.map(sl => mealOf(d, sl[0])))).filter(m => m && m.rid && recipeById(m.rid) && !m.listed);
     w.items = aggregate([].concat(...meals.map(m => scaleIng(recipeById(m.rid), m.serv).map(i => Object.assign(i, { src: recipeById(m.rid).title })))));
     h += '<h3 class="wh">Was muss eingekauft werden?</h3>';
     h += w.items.length ? `<p class="hint">${S.stock.length ? 'Was laut Vorrat schon da ist, hat keinen Haken. ' : ''}Haken weg bei allem, was ihr schon habt.</p><div class="list">${w.items.map((it, i) => ingRow(it, i, 'data-wi', false, stockInfo(it))).join('')}</div>` : '<p class="empty">Keine neuen Zutaten – entweder steht schon alles auf der Liste oder es sind keine Rezepte geplant.</p>';
@@ -2603,7 +2668,7 @@ const ACT = {
   finishshop: () => finishShop(),
   weekprev: () => { S.week--; schedule(); },
   weeknext: () => { S.week++; schedule(); },
-  pickmeal: el => openPlanned(el.dataset.d),
+  pickmeal: el => openPlanned(el.dataset.d, el.dataset.slot || 'main'),
   weekshop: el => weekShopSheet(el.dataset.d),
   openrecipe: el => recipeSheet(el.dataset.id, el.dataset.day ? { day: el.dataset.day } : null),
   editstock: el => stockSheet(el.dataset.id),
@@ -2629,7 +2694,7 @@ function wireStatic() {
   $$('.tabbar button').forEach(b => { b.onclick = () => setTab(b.dataset.tab); });
   $('#fab').onclick = () => {
     if (S.tab === 'heute') taskSheet(null); else if (S.tab === 'kal') eventSheet(null, S.calDay);
-    else if (S.tab === 'essen') { if (S.essen === 'plan') mealSheet(today()); else recipeForm(null); }
+    else if (S.tab === 'essen') { if (S.essen === 'plan') mealSheet(today(), 'main'); else recipeForm(null); }
     else if (S.sub === 'geld') expSheet(null, kontoOf(S.konto) ? { konto: S.konto } : null); else if (S.sub === 'vertraege') conSheet(null); else if (S.sub === 'listen') newListFrom('');
   };
   $('#qa-stock').addEventListener('submit', async ev => { ev.preventDefault(); const i = $('#stock-in'); const v = i.value.trim(); if (!v || S.readOnly) return; i.value = ''; await stockAddText(v); });
@@ -2654,6 +2719,7 @@ function wireStatic() {
   $$('#essen-seg button').forEach(b => { b.onclick = () => { S.essen = b.dataset.v; setTab('essen'); }; });
   $('#rec-q').addEventListener('input', () => { if (S.tab === 'essen' && S.essen === 'rezepte') renderRecipes(); });
   loadRecFilter();
+  $('#rec-lists').addEventListener('click', ev => { const x = ev.target.closest('[data-l]'); if (!x || x.dataset.l === curList()) return; S.recList = x.dataset.l; S.recCat = ''; saveRecFilter(); renderRecipes(); });
   $('#rec-cats').addEventListener('click', ev => { const x = ev.target.closest('[data-cat]'); if (!x) return; const c = x.dataset.cat; S.recCat = c && S.recCat !== c ? c : ''; saveRecFilter(); renderRecipes(); });
   $('#f-have').onclick = () => { S.haveOn = !S.haveOn; saveRecFilter(); renderRecipes(); if (S.haveOn && !S.have.length) $('#have-in').focus(); };
   $('#f-rnd').onclick = () => { S.recRnd = !S.recRnd; if (S.recRnd) S.recSeed = newRecSeed(); saveRecFilter(); renderRecipes(); };
@@ -3650,8 +3716,15 @@ const isTimeTag = t => /^\d+\s*Min\.?$/.test(String(t).trim());
 const recTags = r => (r.tags || []).filter(t => !isTimeTag(t) && t !== 'Startrezept');
 /* Kategorien: in r.tags gespeichert, „Schnelle Küche“ ergibt sich aus der Zeit */
 const RCAT_FAST = 'Schnelle Küche';
-const RCATS = [RCAT_FAST, 'Fertiggerichte', 'Airfryer', 'Meal Prep', 'Suppen', 'Salate', 'Gesund', 'Fitness', 'Vegetarisch', 'Fisch', 'Pasta', 'Ofen & Aufläufe', 'Hausmannskost', 'Asiatisch'];
-const RCAT_ALIAS = { 'schnelle küche': RCAT_FAST, fertiggericht: 'Fertiggerichte', fertiggerichte: 'Fertiggerichte', 'tk-gerichte': 'Fertiggerichte', 'meal prep': 'Meal Prep', mealprep: 'Meal Prep', 'meal-prep': 'Meal Prep', prep: 'Meal Prep', preppen: 'Meal Prep', vorkochen: 'Meal Prep', 'zum vorkochen': 'Meal Prep', einfrieren: 'Meal Prep', suppe: 'Suppen', suppen: 'Suppen', eintopf: 'Suppen', salat: 'Salate', salate: 'Salate', gesund: 'Gesund', fitness: 'Fitness', airfryer: 'Airfryer', 'air fryer': 'Airfryer', heißluftfritteuse: 'Airfryer', vegetarisch: 'Vegetarisch', veggie: 'Vegetarisch', fisch: 'Fisch', pasta: 'Pasta', nudeln: 'Pasta', 'ofen & aufläufe': 'Ofen & Aufläufe', ofen: 'Ofen & Aufläufe', auflauf: 'Ofen & Aufläufe', aufläufe: 'Ofen & Aufläufe', hausmannskost: 'Hausmannskost', asiatisch: 'Asiatisch' };
+const RCATS = [RCAT_FAST, 'Herzhaft', 'Süß', 'Shakes', 'Fertiggerichte', 'Airfryer', 'Meal Prep', 'Suppen', 'Salate', 'Gesund', 'Fitness', 'Vegetarisch', 'Fisch', 'Pasta', 'Ofen & Aufläufe', 'Hausmannskost', 'Asiatisch'];
+/* Rezeptlisten: Hauptgerichte (alle bisherigen Rezepte), Frühstück, Kleine Mahlzeit; Feld meal am Rezept */
+const RLISTS = [['main', 'Hauptgerichte'], ['fr', 'Frühstück'], ['km', 'Kleine Mahlzeit']];
+const recLists = r => { const l = Array.isArray(r && r.meal) ? r.meal.filter(x => x === 'main' || x === 'fr' || x === 'km') : []; return l.length ? l : ['main']; };
+const inList = (r, l) => recLists(r).includes(l || 'main');
+const curList = () => (S.recList === 'fr' || S.recList === 'km' ? S.recList : 'main');
+/* „5 Min. Arbeit · 15 Min. gesamt“, wenn Ofen oder Airfryer länger laufen; sonst nur die Zeit */
+const recTimeTxt = r => { const t = recTime(r); const w = +(r && r.work) > 0 ? +r.work : null; if (w && t && w < t) return `${w} Min. Arbeit · ${t} Min. gesamt`; return t ? `${t} Min.` : null; };
+const RCAT_ALIAS = { herzhaft: 'Herzhaft', süß: 'Süß', suess: 'Süß', shakes: 'Shakes', shake: 'Shakes', 'schnelle küche': RCAT_FAST, fertiggericht: 'Fertiggerichte', fertiggerichte: 'Fertiggerichte', 'tk-gerichte': 'Fertiggerichte', 'meal prep': 'Meal Prep', mealprep: 'Meal Prep', 'meal-prep': 'Meal Prep', prep: 'Meal Prep', preppen: 'Meal Prep', vorkochen: 'Meal Prep', 'zum vorkochen': 'Meal Prep', einfrieren: 'Meal Prep', suppe: 'Suppen', suppen: 'Suppen', eintopf: 'Suppen', salat: 'Salate', salate: 'Salate', gesund: 'Gesund', fitness: 'Fitness', airfryer: 'Airfryer', 'air fryer': 'Airfryer', heißluftfritteuse: 'Airfryer', vegetarisch: 'Vegetarisch', veggie: 'Vegetarisch', fisch: 'Fisch', pasta: 'Pasta', nudeln: 'Pasta', 'ofen & aufläufe': 'Ofen & Aufläufe', ofen: 'Ofen & Aufläufe', auflauf: 'Ofen & Aufläufe', aufläufe: 'Ofen & Aufläufe', hausmannskost: 'Hausmannskost', asiatisch: 'Asiatisch' };
 const rcatName = t => { const s = String(t || '').trim().replace(/\s+/g, ' ').slice(0, 30); if (!s) return ''; return RCAT_ALIAS[s.toLowerCase()] || s.charAt(0).toUpperCase() + s.slice(1); };
 const isFast = r => { const t = recTime(r); return !!t && t <= 30; };
 const recCats = r => { const out = []; for (const t of recTags(r)) { const c = rcatName(t); if (c && c !== RCAT_FAST && !out.includes(c)) out.push(c); } return out; };
@@ -3663,8 +3736,9 @@ function allRcats() {
 }
 function renderCatBar() {
   const bar = $('#rec-cats'); if (!bar) return;
-  const cnt = new Map(); const add = c => cnt.set(c, (cnt.get(c) || 0) + 1);
-  for (const r of S.recipes) { if (isFast(r)) add(RCAT_FAST); recCats(r).forEach(add); }
+  const cnt = new Map(); const add = c => cnt.set(c, (cnt.get(c) || 0) + 1); const main = curList() === 'main';
+  /* „Schnelle Küche“ nur bei den Hauptgerichten – Frühstück und Kleine Mahlzeit sind ohnehin schnell */
+  for (const r of S.recipes) { if (!inList(r, curList())) continue; if (main && isFast(r)) add(RCAT_FAST); recCats(r).forEach(add); }
   const cats = allRcats().filter(c => cnt.get(c) || c === S.recCat);
   if (S.recCat && !cats.includes(S.recCat)) cats.push(S.recCat); /* gewählte Kategorie bleibt sichtbar, damit man sie abwählen kann */
   const sl = bar.scrollLeft;
@@ -3741,11 +3815,11 @@ function haveList() {
   return out;
 }
 const haveActive = () => !!(S.haveOn && haveList().length);
-function saveRecFilter() { try { localStorage.setItem('uz-rezfilter', JSON.stringify({ cat: S.recCat || '', haveOn: !!S.haveOn, have: S.have, rnd: !!S.recRnd, stock: S.stockOn !== false })); } catch (e) { /* egal */ } }
+function saveRecFilter() { try { localStorage.setItem('uz-rezfilter', JSON.stringify({ cat: S.recCat || '', haveOn: !!S.haveOn, have: S.have, rnd: !!S.recRnd, stock: S.stockOn !== false, list: curList() })); } catch (e) { /* egal */ } }
 function loadRecFilter() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('uz-rezfilter') || '{}') || {}; } catch (e) { o = {}; }
   S.recCat = typeof o.cat === 'string' ? o.cat.slice(0, 30) : (o.fast ? RCAT_FAST : ''); S.haveOn = !!o.haveOn; S.have = Array.isArray(o.have) ? o.have.filter(x => typeof x === 'string' && x.trim()).slice(0, 30) : [];
-  S.recRnd = !!o.rnd; S.stockOn = o.stock !== false;
+  S.recRnd = !!o.rnd; S.stockOn = o.stock !== false; S.recList = o.list === 'fr' || o.list === 'km' ? o.list : 'main';
 }
 /* Zufällige Reihenfolge: fester Schlüssel je Rezept und Mischung. Neue oder gelöschte
    Rezepte bringen die übrige Reihenfolge nicht durcheinander; jedes Öffnen mischt neu. */
@@ -3795,7 +3869,7 @@ function renderHaveBox() {
 /* ---------- Liste ---------- */
 function recipeCard(r, m) {
   const t = recTime(r);
-  const meta = [`${r.serv || 2} Portionen`, t ? `${t} Min.` : null].concat(recCats(r).slice(0, 3)).filter(Boolean).join(' · ');
+  const meta = [`${r.serv || 2} Portionen`, t ? recTimeTxt(r) : null].concat(recCats(r).slice(0, 3)).filter(Boolean).join(' · ');
   const thumb = r.img && r.img.id
     ? `<button type="button" class="rthumb" data-act="openrecipe" data-id="${esc(r.id)}" tabindex="-1" aria-hidden="true"><img src="${esc(blobUrl(r.img))}" alt="" loading="lazy"></button>`
     : `<a class="rthumb web" href="${esc(webImgUrl(r))}" target="_blank" rel="noopener" aria-label="Fotos von ${esc(r.title)} im Netz ansehen">${ICON.image}<small>Fotos</small></a>`;
@@ -3803,9 +3877,11 @@ function recipeCard(r, m) {
   return `<div class="rcard2">${thumb}<button type="button" class="rmain" data-act="openrecipe" data-id="${esc(r.id)}"><b>${r.fav ? '★ ' : ''}${esc(r.title)}</b><small>${esc(meta)}</small>${match}</button></div>`;
 }
 function renderRecipes() {
+  $$('#rec-lists button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === curList())));
   renderHaveBox(); renderCatBar(); renderSortChips();
   const q = ($('#rec-q').value || '').trim().toLowerCase();
-  let list = S.recipes.filter(r => (!q || String(r.title).toLowerCase().includes(q) || (r.ing || []).some(i => String(i.n).toLowerCase().includes(q)))
+  const base = S.recipes.filter(r => inList(r, curList()));
+  let list = base.filter(r => (!q || String(r.title).toLowerCase().includes(q) || (r.ing || []).some(i => String(i.n).toLowerCase().includes(q)))
     && (!S.recCat || inRcat(r, S.recCat)));
   /* Zufällig: ganz gemischt, auch Favoriten. Sonst Favoriten zuerst, dann A–Z. */
   const keys = S.recRnd ? new Map(list.map(r => [r.id, rndKey(r.id)])) : null;
@@ -3817,9 +3893,9 @@ function renderRecipes() {
       .sort((a, b) => a.m.w - b.m.w || b.m.used.length - a.m.used.length || order(a.r, b.r));
   } else rows = list.sort(order).map(r => ({ r, m: null }));
   const n = rows.length;
-  const info = (q || S.recCat || haveActive()) && S.recipes.length
+  const info = (q || S.recCat || haveActive()) && base.length
     ? `<p class="hint rres">${n === 1 ? '1 Rezept passt' : `${n} Rezepte passen`}${haveActive() ? ' – oben steht, was am wenigsten fehlt' : ''}.</p>` : '';
-  const emptyTxt = !S.recipes.length ? 'Noch keine Rezepte.' : haveActive() ? 'Kein Rezept passt zu diesen Zutaten. Nehmt eine Zutat raus oder probiert eine andere.' : S.recCat && !q ? 'In dieser Kategorie ist noch kein Rezept.' : 'Kein Rezept gefunden.';
+  const emptyTxt = !base.length ? (curList() === 'main' ? 'Noch keine Rezepte.' : 'In dieser Liste sind noch keine Rezepte.') : haveActive() ? 'Kein Rezept passt zu diesen Zutaten. Nehmt eine Zutat raus oder probiert eine andere.' : S.recCat && !q ? 'In dieser Kategorie ist noch kein Rezept.' : 'Kein Rezept gefunden.';
   let h = info + (n ? `<div class="list" style="margin-top:8px">${rows.map(x => recipeCard(x.r, x.m)).join('')}</div>` : `<div class="empty">${emptyTxt}</div>`);
   h += '<div class="actions needs-write"><button type="button" class="btn" data-act="newrecipe">' + ICON.plus + ' Neues Rezept</button></div>';
   $('#essen-dyn').innerHTML = h;
@@ -4828,6 +4904,171 @@ function einSheet(id, kid) {
     };
     if (x) $('#ef-del', b).onclick = async () => { const old = stripId(x); if (await del('money/' + id)) { closeSheet(); toast('Einzahlung gelöscht', () => put('money/' + id, old)); } };
   });
+}
+
+/* ---------- Rezeptpaket „Frühstück & Kleine Mahlzeit“ (Dez. 2026) ----------
+   Kommt einmalig in eure Rezepte (Merker in config/main → packs.fk1). Löscht ihr später ein Rezept daraus, bleibt es weg.
+   Zeile: [Titel, Minuten gesamt, davon Arbeit, Kategorien, Zutaten (mit ; getrennt, „#tk“ = Tiefkühl), Zubereitung, Portionen]
+   Regeln: kein Curry, kein Feta, Lachs nur geräuchert. Frühstück höchstens 10 Min. – mit Airfryer bis 15 Min. bei 2–3 Min. Arbeit.
+   Kleine Mahlzeit höchstens 10 Min. Arbeit, Ofen oder Airfryer dürfen länger laufen. */
+const RPACK = 'fk1';
+const RP_FR = [
+  ["Toast mit Aufschnitt", 5, 5, "Herzhaft", "4 Scheiben Toast; 1 EL Butter; 4 Scheiben Kochschinken; 4 Scheiben Gouda; 1 Tomate", "Toast goldbraun toasten und dünn mit Butter bestreichen.\nMit Schinken, Käse und Tomatenscheiben belegen."],
+  ["Spiegelei auf Toast", 8, 8, "Herzhaft", "4 Eier; 4 Scheiben Toast; 1 TL Butter; Salz; Pfeffer; Schnittlauch", "Butter in einer beschichteten Pfanne bei mittlerer Hitze schmelzen. Eier hineinschlagen und 4–5 Minuten braten, bis das Eiweiß fest ist.\nInzwischen den Toast toasten. Eier salzen, pfeffern, auf den Toast legen und mit Schnittlauch bestreuen."],
+  ["Rührei mit Schnittlauch", 7, 7, "Herzhaft,Vegetarisch", "5 Eier; 3 EL Milch; 1 TL Butter; Salz; Pfeffer; Schnittlauch; 2 Scheiben Brot", "Eier mit Milch, Salz und Pfeffer verquirlen.\nButter in einer Pfanne bei mittlerer Hitze schmelzen, die Eier hineingeben und unter langsamem Rühren 3–4 Minuten cremig stocken lassen.\nMit Schnittlauch bestreuen, dazu Brot."],
+  ["Rührei mit Speck", 9, 9, "Herzhaft", "5 Eier; 75 g Frühstücksspeck; 2 EL Milch; Pfeffer; 2 Scheiben Brot", "Speck in einer Pfanne ohne Fett 3–4 Minuten knusprig braten.\nEier mit Milch und Pfeffer verquirlen, zum Speck geben und unter Rühren etwa 3 Minuten stocken lassen. Dazu Brot."],
+  ["Omelett mit Käse", 8, 8, "Herzhaft,Vegetarisch", "4 Eier; 2 EL Milch; 50 g geriebener Käse; 1 TL Butter; Salz; Pfeffer", "Eier mit Milch, Salz und Pfeffer verquirlen.\nButter in einer Pfanne schmelzen, die Eimasse hineingeben und bei mittlerer Hitze 3 Minuten stocken lassen. Käse auf eine Hälfte streuen, zusammenklappen, noch 1 Minute ziehen lassen und halbieren."],
+  ["Käsebrot mit Gurke", 3, 3, "Herzhaft,Vegetarisch", "4 Scheiben Vollkornbrot; 1 EL Butter; 4 Scheiben Gouda; ½ Salatgurke", "Brot mit Butter bestreichen, mit Käse belegen und mit Gurkenscheiben toppen."],
+  ["Brötchen mit Frischkäse und Räucherlachs", 4, 4, "Herzhaft,Fisch", "2 Brötchen; 50 g Frischkäse; 100 g Räucherlachs; ¼ Salatgurke; Dill", "Brötchen aufschneiden, mit Frischkäse bestreichen und mit Räucherlachs, Gurkenscheiben und etwas Dill belegen."],
+  ["Avocado-Toast mit Spiegelei", 10, 10, "Herzhaft,Vegetarisch", "4 Scheiben Toast; 1 Avocado; 2 Eier; 1 TL Zitronensaft; Salz; Pfeffer; Chiliflocken", "Toast toasten. Avocado mit Zitronensaft, Salz und Pfeffer zerdrücken und auf den Toast streichen.\nEier in einer Pfanne etwa 4 Minuten braten und auf den Avocado-Toast legen. Nach Belieben mit Chiliflocken würzen."],
+  ["Quarkbrot mit Radieschen", 5, 5, "Herzhaft,Vegetarisch", "4 Scheiben Vollkornbrot; 200 g Kräuterquark; 6 Radieschen; Schnittlauch; Salz; Pfeffer", "Brot dick mit Kräuterquark bestreichen, mit Radieschenscheiben belegen, salzen, pfeffern und mit Schnittlauch bestreuen."],
+  ["Hüttenkäse-Brot mit Tomate", 4, 4, "Herzhaft,Fitness", "4 Scheiben Vollkornbrot; 200 g Hüttenkäse; 2 Tomaten; Salz; Pfeffer; Basilikum", "Brot mit Hüttenkäse bestreichen, mit Tomatenscheiben belegen, salzen, pfeffern und mit Basilikum garnieren."],
+  ["Bagel mit Frischkäse und Schinken", 5, 5, "Herzhaft", "2 Bagels; 60 g Frischkäse; 4 Scheiben Kochschinken; 1 Handvoll Rucola", "Bagels aufschneiden und kurz toasten. Mit Frischkäse bestreichen und mit Schinken und Rucola belegen."],
+  ["Brötchen mit Wiener Würstchen", 6, 6, "Herzhaft", "4 Wiener Würstchen; 2 Brötchen; Senf", "Würstchen in heißem, nicht mehr kochendem Wasser 4–5 Minuten ziehen lassen. Mit Brötchen und Senf servieren."],
+  ["Spiegeleier aus dem Airfryer", 10, 2, "Herzhaft,Airfryer", "4 Eier; 1 TL Butter; Salz; Pfeffer; 2 Scheiben Brot", "Zwei ofenfeste Förmchen mit Butter ausstreichen und je 2 Eier hineinschlagen.\nIm Airfryer bei 180 °C 6–8 Minuten garen, bis das Eiweiß fest ist. Salzen, pfeffern, dazu Brot."],
+  ["Eier-Muffins aus dem Airfryer", 15, 3, "Herzhaft,Airfryer", "4 Eier; 50 g Kochschinken; 50 g geriebener Käse; 1 Frühlingszwiebel; Salz; Pfeffer", "Eier verquirlen. Schinken klein schneiden, Frühlingszwiebel in Ringe schneiden und alles mit Käse, Salz und Pfeffer unter die Eier mischen.\nIn 6 Silikon-Muffinförmchen füllen und im Airfryer bei 160 °C 10–12 Minuten stocken lassen."],
+  ["Aufbackbrötchen aus dem Airfryer", 10, 3, "Herzhaft,Airfryer", "4 Aufbackbrötchen; 1 EL Butter; 4 Scheiben Gouda; 4 Scheiben Salami", "Aufbackbrötchen im Airfryer bei 180 °C 4–6 Minuten aufbacken.\nAufschneiden und mit Butter, Käse und Salami belegen – oder mit dem, was ihr da habt."],
+  ["Laugenbrezeln aus dem Airfryer", 10, 1, "Herzhaft,Airfryer", "2 TK-Laugenbrezeln #tk; 2 EL Butter", "Gefrorene Brezeln nach Packung mit etwas Wasser bestreichen und mit dem beiliegenden Salz bestreuen.\nIm Airfryer bei 180 °C 7–8 Minuten backen. Mit Butter servieren."],
+  ["Tomate-Mozzarella-Toast aus dem Airfryer", 10, 3, "Herzhaft,Vegetarisch,Airfryer", "4 Scheiben Toast; 1 Kugel Mozzarella; 2 Tomaten; 1 EL Pesto; Basilikum; Salz; Pfeffer", "Toast mit Pesto bestreichen, mit Tomaten- und Mozzarellascheiben belegen, salzen und pfeffern.\nIm Airfryer bei 180 °C 5–6 Minuten backen und mit Basilikum belegen."],
+  ["Joghurt mit Obst und Granola", 5, 5, "Süß,Vegetarisch", "300 g Naturjoghurt; 1 Banane; 100 g Heidelbeeren; 4 EL Granola; 1 TL Honig", "Joghurt auf zwei Schalen verteilen. Banane in Scheiben schneiden und mit Heidelbeeren und Granola darauf geben. Mit Honig beträufeln."],
+  ["Skyr mit Beeren", 4, 4, "Süß,Fitness", "300 g Skyr; 150 g Beeren; 1 EL Honig; 1 EL Haferflocken", "Skyr mit Honig glatt rühren, auf zwei Schalen verteilen und mit Beeren und Haferflocken toppen.\nTiefkühlbeeren am Abend vorher in den Kühlschrank stellen."],
+  ["Quark mit Banane und Zimt", 4, 4, "Süß,Fitness", "250 g Magerquark; 3 EL Milch; 1 Banane; 1 TL Honig; Zimt", "Quark mit Milch und Honig cremig rühren. Banane in Scheiben schneiden, darauf verteilen und mit Zimt bestäuben."],
+  ["French Toast aus dem Airfryer", 12, 3, "Süß,Airfryer", "4 Scheiben Toast; 2 Eier; 100 ml Milch; 1 EL Zucker; Zimt; 2 EL Ahornsirup", "Eier mit Milch, Zucker und Zimt verquirlen und die Toastscheiben kurz darin wenden.\nIm Airfryer bei 180 °C 7–8 Minuten backen, nach der Hälfte wenden. Mit Ahornsirup servieren."],
+  ["Nutella-Bananen-Toast", 4, 4, "Süß", "4 Scheiben Toast; 2 EL Nuss-Nougat-Creme; 1 Banane", "Toast toasten, mit Nuss-Nougat-Creme bestreichen und mit Bananenscheiben belegen."],
+  ["Erdnussbutter-Bananen-Brot", 4, 4, "Süß,Fitness", "4 Scheiben Vollkornbrot; 2 EL Erdnussbutter; 1 Banane; 1 TL Honig", "Brot mit Erdnussbutter bestreichen, mit Bananenscheiben belegen und mit etwas Honig beträufeln."],
+  ["Croissants aus dem Airfryer", 8, 2, "Süß,Airfryer", "4 Aufback-Croissants; 1 EL Butter; 2 EL Marmelade", "Croissants im Airfryer bei 170 °C 3–4 Minuten aufbacken.\nMit Butter und Marmelade servieren."],
+  ["Pancakes aus dem Toaster", 5, 5, "Süß", "8 Fertig-Pancakes; 100 g Heidelbeeren; 2 EL Ahornsirup", "Fertig-Pancakes im Toaster oder kurz in der Pfanne erwärmen. Mit Heidelbeeren und Ahornsirup servieren."],
+  ["Overnight Oats", 5, 5, "Süß,Vegetarisch", "100 g zarte Haferflocken; 200 ml Milch; 150 g Naturjoghurt; 1 TL Honig; 100 g Beeren", "Am Abend vorher Haferflocken, Milch, Joghurt und Honig in zwei Gläsern verrühren und abgedeckt in den Kühlschrank stellen.\nMorgens mit Beeren toppen – fertig."],
+  ["Porridge aus der Mikrowelle", 5, 3, "Süß,Vegetarisch", "80 g zarte Haferflocken; 300 ml Milch; 1 Banane; 1 TL Honig; Zimt", "Haferflocken und Milch in einer großen, mikrowellengeeigneten Schüssel verrühren und bei 800 Watt 2–3 Minuten erhitzen, einmal umrühren.\nMit Bananenscheiben, Honig und Zimt servieren."],
+  ["Müsli mit Milch und Obst", 3, 3, "Süß,Vegetarisch", "100 g Müsli; 300 ml Milch; 1 Apfel", "Müsli auf zwei Schalen verteilen, den Apfel klein schneiden und darüber geben. Mit Milch auffüllen."],
+];
+const RP_SHAKES = [
+  ["ESN Flexpresso klassisch", 2, 2, "Shakes", "60 g ESN Flexpresso Proteinpulver; 500 ml Wasser", "Je Portion 30 g Pulver mit 200–250 ml kaltem Wasser in einen Shaker geben und kräftig schütteln.\nMit Milch statt Wasser wird er cremiger."],
+  ["ESN Flexpresso Iced Latte", 3, 3, "Shakes", "60 g ESN Flexpresso Proteinpulver; 400 ml Milch; 8 Eiswürfel", "Je Portion 30 g Pulver mit 200 ml kalter Milch im Shaker kräftig schütteln und in ein Glas mit Eiswürfeln gießen."],
+  ["ESN Flexpresso mit Banane", 4, 4, "Shakes", "60 g ESN Flexpresso Proteinpulver; 400 ml Haferdrink; 1 Banane", "Alles im Mixer etwa 20 Sekunden cremig mixen und auf zwei Gläser verteilen."],
+  ["Bananen-Erdnussbutter-Shake", 4, 4, "Shakes,Fitness", "2 Bananen; 2 EL Erdnussbutter; 400 ml Milch; 60 g Whey-Proteinpulver Vanille; 2 EL Haferflocken", "Alles im Mixer etwa 30 Sekunden cremig mixen."],
+  ["Beeren-Quark-Shake", 4, 4, "Shakes,Fitness", "250 g Magerquark; 200 g TK-Beeren #tk; 300 ml Milch; 1 EL Honig", "Alles im Mixer cremig mixen. Die gefrorenen Beeren machen den Shake schön kalt."],
+  ["Schoko-Bananen-Proteinshake", 3, 3, "Shakes,Fitness", "60 g Whey-Proteinpulver Schoko; 1 Banane; 500 ml Milch", "Alles im Mixer kurz mixen – oder die Banane zerdrücken und alles im Shaker schütteln."],
+  ["Kaffee-Hafer-Shake", 4, 4, "Shakes,Fitness", "200 ml kalter Kaffee; 300 ml Milch; 60 g Whey-Proteinpulver Vanille; 4 EL zarte Haferflocken", "Alles im Mixer etwa 30 Sekunden mixen."],
+  ["Mango-Skyr-Shake", 3, 3, "Shakes,Fitness", "300 g Skyr; 200 g TK-Mango #tk; 300 ml Milch", "Alles im Mixer cremig mixen."],
+];
+/* in beiden Listen: Frühstück und Kleine Mahlzeit */
+const RP_BOTH = [
+  ["Croque Monsieur aus dem Airfryer", 12, 3, "Herzhaft,Airfryer", "4 Scheiben Toast; 1 EL Butter; 4 Scheiben Kochschinken; 4 Scheiben Gouda; 50 g geriebener Käse", "Toastscheiben dünn mit Butter bestreichen. Zwei Scheiben mit Schinken und Gouda belegen, mit den anderen zudecken und mit geriebenem Käse bestreuen.\nIm Airfryer bei 180 °C 7–8 Minuten goldbraun backen."],
+  ["Toast Hawaii aus dem Airfryer", 12, 3, "Herzhaft,Airfryer", "4 Scheiben Toast; 1 EL Butter; 4 Scheiben Kochschinken; 4 Scheiben Ananas (Dose); 4 Scheiben Scheibenkäse", "Toast mit Butter bestreichen und mit Schinken, Ananas und Käse belegen.\nIm Airfryer bei 180 °C 6–8 Minuten backen, bis der Käse geschmolzen ist."],
+];
+const RP_KM = [
+  ["Hähnchen-Wrap mit Salat", 8, 8, "Herzhaft", "2 Tortilla-Wraps; 150 g Hähnchenbrust-Aufschnitt; 1 Handvoll Salat; 1 Tomate; 2 EL Joghurt-Dressing", "Wraps in einer trockenen Pfanne kurz erwärmen.\nMit Dressing bestreichen, mit Salat, Hähnchen und Tomatenscheiben belegen und fest einrollen."],
+  ["Quesadillas aus dem Airfryer", 12, 5, "Herzhaft,Airfryer", "2 Tortilla-Wraps; 100 g geriebener Käse; 1 Dose Mais (klein); 4 Scheiben Kochschinken; 4 EL Salsa", "Wraps zur Hälfte mit Käse, abgetropftem Mais und Schinken belegen und zusammenklappen.\nIm Airfryer bei 180 °C 6–7 Minuten knusprig backen, in Stücke schneiden und mit Salsa servieren."],
+  ["Thunfisch-Sandwich", 6, 6, "Herzhaft,Fisch", "4 Scheiben Toast; 1 Dose Thunfisch; 2 EL Mayonnaise; ½ rote Zwiebel; 4 Salatblätter", "Thunfisch abtropfen lassen und mit Mayonnaise und fein gewürfelter Zwiebel verrühren.\nToast toasten, mit Salat und Thunfischcreme belegen und zusammenklappen."],
+  ["Club-Sandwich", 10, 10, "Herzhaft", "6 Scheiben Toast; 4 Scheiben Frühstücksspeck; 150 g Hähnchenbrust-Aufschnitt; 1 Tomate; 4 Salatblätter; 2 EL Mayonnaise", "Speck in einer Pfanne 3–4 Minuten knusprig braten und den Toast toasten.\nToast mit Mayonnaise bestreichen und in zwei Lagen mit Salat, Hähnchen, Tomate und Speck schichten. Diagonal halbieren."],
+  ["Pizzatoast aus dem Airfryer", 10, 4, "Herzhaft,Airfryer", "4 Scheiben Toast; 4 EL Tomatensoße; 8 Scheiben Salami; 80 g geriebener Käse; Oregano", "Toast mit Tomatensoße bestreichen, mit Salami belegen und mit Käse und Oregano bestreuen.\nIm Airfryer bei 180 °C 5–6 Minuten backen."],
+  ["Tomate-Mozzarella mit Baguette", 7, 7, "Vegetarisch", "2 Kugel Mozzarella; 4 Tomaten; 2 EL Olivenöl; 1 EL Balsamico; Basilikum; Salz; Pfeffer; ½ Baguette", "Tomaten und Mozzarella in Scheiben schneiden und abwechselnd auf Tellern anrichten.\nMit Olivenöl und Balsamico beträufeln, salzen, pfeffern und mit Basilikum belegen. Dazu Baguette."],
+  ["Räucherlachs-Bagel", 6, 6, "Herzhaft,Fisch", "2 Bagels; 80 g Frischkäse; 100 g Räucherlachs; ½ Salatgurke; Dill", "Bagels aufschneiden und toasten. Mit Frischkäse bestreichen und mit Räucherlachs, Gurkenscheiben und Dill belegen."],
+  ["Hüttenkäse-Bowl mit Gemüse", 6, 6, "Fitness,Vegetarisch", "400 g Hüttenkäse; 1 Paprika; ½ Salatgurke; 10 Kirschtomaten; Salz; Pfeffer; Schnittlauch", "Gemüse klein schneiden und auf zwei Schalen verteilen. Hüttenkäse darauf geben, salzen, pfeffern und mit Schnittlauch bestreuen."],
+  ["Airfryer-Kartoffeln mit Kräuterquark", 25, 5, "Vegetarisch,Airfryer", "600 g kleine Kartoffeln; 1 EL Öl; Salz; 250 g Kräuterquark", "Kartoffeln waschen, halbieren und mit Öl und Salz mischen.\nIm Airfryer bei 200 °C 18–20 Minuten goldbraun garen, zwischendurch einmal schütteln. Mit Kräuterquark servieren."],
+  ["Instant-Ramen mit Ei", 8, 5, "Asiatisch", "2 Pck. Instant-Ramen; 2 Eier; 2 Frühlingszwiebeln", "Wasser nach Packung aufkochen, Nudeln und Würzmischung hineingeben.\nEier hineinschlagen und 3–4 Minuten ziehen lassen. Mit Frühlingszwiebelringen bestreuen."],
+  ["Tortellini mit Pesto", 8, 4, "Pasta,Vegetarisch", "500 g Tortellini (Kühlregal); 4 EL Pesto; 2 EL geriebener Parmesan", "Tortellini in kochendem Salzwasser nach Packung 2–4 Minuten garen.\nAbgießen, mit Pesto mischen und mit Parmesan bestreuen."],
+  ["Gnocchi aus der Pfanne mit Tomaten", 10, 6, "Vegetarisch", "500 g Gnocchi (Kühlregal); 250 g Kirschtomaten; 1 EL Olivenöl; Basilikum; 2 EL geriebener Parmesan; Salz; Pfeffer", "Öl in einer Pfanne erhitzen und die Gnocchi darin 5–6 Minuten goldbraun braten.\nHalbierte Kirschtomaten 1–2 Minuten mitbraten, salzen, pfeffern und mit Basilikum und Parmesan servieren."],
+  ["Hot Dogs aus dem Airfryer", 10, 4, "Herzhaft,Airfryer", "4 Hot-Dog-Brötchen; 4 Wiener Würstchen; 2 EL Röstzwiebeln; 1 Gewürzgurke; Ketchup; Senf", "Würstchen in die Brötchen legen und im Airfryer bei 180 °C 4–5 Minuten erwärmen.\nMit Ketchup, Senf, Gurkenscheiben und Röstzwiebeln belegen."],
+  ["Chicken Nuggets aus dem Airfryer", 12, 2, "Airfryer", "300 g TK-Chicken-Nuggets #tk; 4 EL Dip nach Wahl", "Nuggets im Airfryer bei 200 °C 10–12 Minuten knusprig backen, nach der Hälfte schütteln. Mit Dip servieren."],
+  ["Frikadellen-Brötchen", 5, 5, "Herzhaft", "4 Frikadellen (fertig); 4 Brötchen; 4 TL Senf; 1 Gewürzgurke", "Brötchen aufschneiden, mit Senf bestreichen und mit Frikadelle und Gurkenscheiben belegen.\nWer mag, wärmt die Frikadellen vorher kurz in der Pfanne oder im Airfryer auf."],
+  ["Wiener Würstchen mit Kartoffelsalat", 8, 4, "Herzhaft", "4 Wiener Würstchen; 400 g Kartoffelsalat (Kühlregal); Senf", "Würstchen in heißem, nicht mehr kochendem Wasser 5–6 Minuten ziehen lassen. Mit Kartoffelsalat und Senf servieren."],
+  ["Rührei-Wrap", 10, 10, "Herzhaft,Vegetarisch", "2 Tortilla-Wraps; 4 Eier; 2 EL Milch; 50 g geriebener Käse; 1 Tomate; Salz; Pfeffer", "Eier mit Milch, Salz und Pfeffer verquirlen und in einer Pfanne in etwa 3 Minuten zu Rührei stocken lassen.\nWraps kurz erwärmen, mit Rührei, Käse und Tomatenwürfeln füllen und einrollen."],
+  ["Bruschetta aus dem Airfryer", 10, 6, "Vegetarisch,Airfryer", "½ Baguette; 4 Tomaten; 1 Zehe Knoblauch; 2 EL Olivenöl; Basilikum; Salz; Pfeffer", "Baguette in Scheiben schneiden und im Airfryer bei 180 °C 3–4 Minuten rösten.\nTomaten fein würfeln, mit gehacktem Knoblauch, Öl, Basilikum, Salz und Pfeffer mischen und auf die Brote geben."],
+  ["Nachos mit Käse aus dem Airfryer", 8, 3, "Vegetarisch,Airfryer", "150 g Tortilla-Chips; 100 g geriebener Cheddar; 2 EL Jalapeños; 4 EL Salsa", "Chips in einer ofenfesten Form oder auf Backpapier in den Airfryer geben und mit Käse und Jalapeños bestreuen.\nBei 180 °C 3–4 Minuten backen, bis der Käse geschmolzen ist. Mit Salsa servieren."],
+  ["Camembert aus dem Airfryer mit Baguette", 12, 2, "Vegetarisch,Airfryer", "1 Camembert; ½ Baguette; 2 EL Preiselbeeren", "Camembert oben kreuzweise einschneiden und in einer kleinen ofenfesten Form im Airfryer bei 180 °C 8–10 Minuten backen.\nMit Baguette und Preiselbeeren servieren."],
+  ["Couscous-Salat", 10, 8, "Vegetarisch,Salate", "150 g Couscous; 200 ml Gemüsebrühe; 1 Paprika; ½ Salatgurke; 2 Frühlingszwiebeln; 2 EL Olivenöl; 1 EL Zitronensaft; Salz; Pfeffer", "Couscous mit heißer Brühe übergießen und 5 Minuten quellen lassen.\nInzwischen das Gemüse klein schneiden. Alles mit Öl, Zitronensaft, Salz und Pfeffer mischen."],
+  ["Würstchen im Schlafrock aus dem Airfryer", 15, 5, "Herzhaft,Airfryer", "1 Pck. Blätterteig; 6 Wiener Würstchen; 1 Ei", "Blätterteig in 6 Streifen schneiden, je ein Würstchen darin einwickeln und mit verquirltem Ei bestreichen.\nIm Airfryer bei 180 °C 9–10 Minuten goldbraun backen."],
+  ["Halloumi-Wrap", 10, 10, "Vegetarisch", "2 Tortilla-Wraps; 200 g Halloumi; 1 Handvoll Salat; 1 Tomate; 2 EL Joghurt-Dressing", "Halloumi in Scheiben schneiden und in einer Pfanne ohne Fett 2 Minuten pro Seite goldbraun braten.\nWraps erwärmen, mit Dressing, Salat, Tomate und Halloumi füllen und einrollen."],
+  ["Mais-Thunfisch-Salat", 5, 5, "Fisch,Salate", "1 Dose Thunfisch; 1 Dose Mais; ½ rote Zwiebel; 2 EL Joghurt; 1 EL Mayonnaise; Salz; Pfeffer", "Thunfisch und Mais abtropfen lassen, die Zwiebel fein würfeln. Alles mit Joghurt und Mayonnaise verrühren, salzen und pfeffern. Dazu passt Brot."],
+  ["Omelett mit Schinken und Paprika", 10, 10, "Herzhaft", "4 Eier; 2 EL Milch; 4 Scheiben Kochschinken; ½ Paprika; 1 TL Butter; Salz; Pfeffer", "Paprika und Schinken klein schneiden. Eier mit Milch, Salz und Pfeffer verquirlen.\nButter in einer Pfanne schmelzen, Paprika 1 Minute anbraten, Eier und Schinken dazugeben und bei mittlerer Hitze 4 Minuten stocken lassen. Zusammenklappen und halbieren."],
+  ["Schinken-Käse-Croissant aus dem Airfryer", 10, 3, "Herzhaft,Airfryer", "4 Aufback-Croissants; 4 Scheiben Kochschinken; 4 Scheiben Gouda", "Croissants aufschneiden und mit Schinken und Käse füllen.\nIm Airfryer bei 170 °C 4–5 Minuten backen, bis der Käse schmilzt."],
+  ["Avocado-Ei-Sandwich", 12, 5, "Vegetarisch", "4 Scheiben Vollkorntoast; 1 Avocado; 2 Eier; 1 TL Zitronensaft; Salz; Pfeffer", "Eier 8 Minuten hart kochen, abschrecken und pellen. Inzwischen den Toast toasten und die Avocado mit Zitronensaft, Salz und Pfeffer zerdrücken.\nToast mit Avocado bestreichen, mit Eierscheiben belegen und zusammenklappen."],
+];
+/* Fertiggerichte: alle Frosta-Gerichte aus dem REWE-Onlinesortiment (Dez. 2026, ohne Curry und gegarten Lachs) und weitere schnelle */
+const RP_PAN = "Tiefgefroren in eine beschichtete Pfanne geben – je nach Packung mit etwas Öl, Wasser oder Milch – und bei mittlerer bis hoher Hitze etwa 8–12 Minuten garen. Ab und zu umrühren.\nGenaue Angaben stehen auf der Packung.";
+const RP_VEG = "Tiefgefroren mit 1–2 EL Öl in eine Pfanne geben und bei hoher Hitze etwa 8–10 Minuten garen, ab und zu umrühren.\nGenaue Angaben stehen auf der Packung.";
+const rpFrosta = (name, tags, serv) => [`Frosta ${name}`, 12, 2, 'Fertiggerichte' + (tags ? ',' + tags : ''), `1 Pck. Frosta ${name} #tk`, RP_PAN, serv || 2];
+const rpFrostaVeg = name => [`Frosta ${name}`, 10, 2, 'Fertiggerichte,Vegetarisch,Gesund', `1 Pck. Frosta ${name} #tk; 1 EL Öl`, RP_VEG, 2];
+const RP_FG = [
+  rpFrosta('Hühnerfrikassee'), rpFrosta('Tortellini Käse-Sahne', 'Pasta,Vegetarisch'), rpFrosta('Tortellini Tomaten-Sahne', 'Pasta,Vegetarisch'),
+  rpFrosta('Bratkartoffel-Hähnchenpfanne'), rpFrosta('Pappardelle Crème Spinaci', 'Pasta,Vegetarisch'), rpFrosta('Bami Goreng', 'Asiatisch'),
+  rpFrosta('Nasi Goreng', 'Asiatisch'), rpFrosta('Penne Gorgonzola', 'Pasta,Vegetarisch'), rpFrosta('Hackbällchen Pfanne', 'Pasta'),
+  rpFrosta('Hähnchen-Paella'), rpFrosta('Paella', 'Fisch'), rpFrosta('Hähnchen-Geschnetzeltes'),
+  rpFrosta('High Protein Hähnchen mit Reis & Brokkoli', 'Fitness'), rpFrosta('High Protein Hähnchen Asia Style', 'Fitness,Asiatisch'),
+  rpFrosta('High Protein Hähnchen & Blumenkohlreis', 'Fitness'), rpFrosta('High Protein Hähnchen Mediterraner Art', 'Fitness'),
+  rpFrosta('Hähnchen und Blumenkohlreis', 'Fitness', 1), rpFrosta('Rahm-Geschnetzeltes mit Spätzle', '', 1),
+  rpFrosta('Kleine Mahlzeit Paprika Sahne Hähnchen', '', 1), rpFrosta('Hähnchen alla Caprese'), rpFrosta('Spätzle-Pfanne'),
+  rpFrosta('Zwiebel Sahne Hähnchen mit Spätzle'), rpFrosta('Thai Style Hähnchen mit Bandnudeln', 'Asiatisch', 1), rpFrosta('Caesar Chicken'),
+  rpFrosta('Nom Nom Noodles Wok Style vegan', 'Asiatisch,Vegetarisch'), rpFrosta('Wok Pfanne Hähnchen', 'Asiatisch', 1),
+  rpFrosta('Linguine mit Garnelen', 'Pasta,Fisch'), rpFrosta('Pasta al Limone', 'Pasta,Vegetarisch'), rpFrosta('Mexican Style Chicken'),
+  rpFrosta('Gemüse Bowl Gegrillte Zucchini vegan', 'Vegetarisch,Gesund'), rpFrosta('Veggie Bratkartoffel Hähnchen Pfanne vegan', 'Vegetarisch'),
+  rpFrosta('Veggie Hühner Frikassee vegan', 'Vegetarisch'), rpFrosta('Gulasch Pfanne mit Nudeln vegan', 'Vegetarisch'),
+  rpFrostaVeg('Gemüsepfanne Sommergarten'), rpFrostaVeg('Gemüse Pfanne alla Toscana'), rpFrostaVeg('Gemüse Pfanne alla Mediterranea'),
+  rpFrostaVeg('Gemüse Pfanne à la Provence'), rpFrostaVeg("Gemüse Pfanne All' Italiana"), rpFrostaVeg('Gemüse Pfanne Wok Mix'),
+  rpFrostaVeg('Bio Gemüse Pfanne a la Ratatouille'), rpFrostaVeg('Bio Gemüse Pfanne Orientalisch'), rpFrostaVeg('Bio Gemüse Pfanne Alla Siciliana'),
+  rpFrostaVeg('Bio Gemüsepfanne Gartengemüse'),
+  ["Iglo Tagliatelle Pilz-Pfanne", 12, 2, "Fertiggerichte,Pasta,Vegetarisch", "1 Pck. Iglo Tagliatelle Pilz-Pfanne #tk", RP_PAN, 2],
+  ["Iglo Kartoffel-Hähnchen Pfanne", 12, 2, "Fertiggerichte", "1 Pck. Iglo Kartoffel-Hähnchen Pfanne #tk", RP_PAN, 2],
+  ["Block House Steak Pfanne Kräuter", 12, 2, "Fertiggerichte", "1 Pck. Block House Steak Pfanne Kräuter #tk", RP_PAN, 2],
+  ["Block House Steak Pfanne Teriyaki", 12, 2, "Fertiggerichte,Asiatisch", "1 Pck. Block House Steak Pfanne Teriyaki #tk", RP_PAN, 2],
+  ["Costa Pacific Prawns Spaghetti mediterrane Kräuter", 12, 2, "Fertiggerichte,Pasta,Fisch", "1 Pck. Costa Pacific Prawns Spaghetti mediterrane Kräuter #tk", RP_PAN, 1],
+  ["Itsu Gyoza Veggie", 10, 3, "Fertiggerichte,Asiatisch,Vegetarisch", "1 Pck. Itsu Gyoza Veggie #tk; 1 EL Öl; 2 EL Sojasoße", "Gyoza nach Packung in einer Pfanne mit etwas Öl anbraten, dann mit etwas Wasser und Deckel fertig dämpfen – zusammen etwa 8 Minuten.\nMit Sojasoße zum Dippen servieren.", 1],
+  ["Monolith Teigtaschen mit Kartoffeln", 10, 2, "Fertiggerichte,Vegetarisch", "1 Pck. Monolith Teigtaschen mit Kartoffeln #tk; 2 EL Saure Sahne", "Teigtaschen in kochendes Salzwasser geben und nach Packung garen, bis sie oben schwimmen (etwa 5–7 Minuten).\nMit saurer Sahne servieren.", 2],
+  ["REWE Bio Linseneintopf vegan", 6, 2, "Fertiggerichte,Suppen,Vegetarisch", "1 REWE Bio Linseneintopf vegan", "Eintopf in einem Topf unter Rühren erhitzen, nicht kochen lassen. Wer mag, gibt ein paar Würstchen dazu.", 2],
+  ["Ofen-Baguettes aus dem Airfryer", 15, 1, "Fertiggerichte,Airfryer", "2 TK-Ofenbaguettes #tk", "Gefrorene Baguettes im Airfryer bei 180 °C nach Packung etwa 10–12 Minuten backen.", 2],
+];
+
+const rpSlug = t => String(t).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70);
+const rpNorm = t => rpSlug(t).replace(/-/g, '');
+function rpIng(s) {
+  const m = String(s).trim().match(/^(.*?)\s*#(\w+)$/);
+  const p = parseIng(m ? m[1] : s); if (!p) return null;
+  return { a: p.a, u: p.u, n: p.n, c: m && CATNAME[m[2]] ? m[2] : p.c };
+}
+function rpDocs() {
+  const out = []; const at = nowIso();
+  const add = (rows, meal, fg) => rows.forEach(([title, time, work, tags, ing, steps, serv]) => out.push({
+    id: 'rp-' + rpSlug(title), fg: !!fg,
+    doc: { title, serv: serv || 2, time, work: work && work < time ? work : null, tags: String(tags || '').split(',').map(x => x.trim()).filter(Boolean), meal,
+      ing: String(ing).split(';').map(rpIng).filter(Boolean), steps, air: null, fav: false, by: 'planer', at, pack: RPACK },
+  }));
+  add(RP_FR, ['fr']); add(RP_SHAKES, ['fr']); add(RP_BOTH, ['fr', 'km']); add(RP_KM, ['km']); add(RP_FG, ['km'], true);
+  return out;
+}
+/* bisherige Rezepte, die auch in die neuen Listen passen */
+/* nur, wenn der Titel damit anfängt – „Bami Goreng mit Spiegelei“ ist kein Frühstück */
+const RP_FR_RE = /^(rührei|spiegelei|strammer max|omelett|toast|pancake|porridge|müsli|bircher|french toast|croissant)/i;
+let rpBusy = false, rpWait = 0;
+async function runRecipePack() {
+  if (rpBusy || Date.now() < rpWait || S.readOnly || !S.db || !S.loaded.has('recipes') || !S.loaded.has('cfg') || (cfg().packs || {})[RPACK]) return;
+  rpBusy = true;
+  try {
+    const order = RLISTS.map(x => x[0]);
+    const norms = S.recipes.map(r => [rpNorm(r.title), r]);
+    /* gleicher Titel – bei Fertiggerichten auch eure Variante „Frosta Bami Goreng mit Spiegelei“ für „Frosta Bami Goreng“ */
+    const findEx = (t, fg) => { const n = rpNorm(t); const ex = norms.find(x => x[0] === n); if (ex || !fg || n.length < 10) return ex ? ex[1] : null; const pre = norms.find(x => x[0].length >= 10 && (x[0].startsWith(n) || n.startsWith(x[0]))); return pre ? pre[1] : null; };
+    const want = new Map();   /* Rezept-ID → Listen */
+    const more = (r, ls) => { const cur = want.get(r.id) || recLists(r); want.set(r.id, order.filter(k => cur.includes(k) || ls.includes(k))); };
+    const jobs = [];
+    for (const p of rpDocs()) {
+      const ex = findEx(p.doc.title, p.fg);
+      if (ex) { more(ex, p.doc.meal); continue; }   /* gibt es schon: nur in die Liste aufnehmen */
+      if (!S.recipes.some(r => r.id === p.id)) jobs.push(() => put('recipes/' + p.id, p.doc));
+    }
+    for (const r of S.recipes) {
+      if (r.pack === RPACK) continue;
+      const t = recTime(r); const ls = [];
+      if (recCats(r).includes('Fertiggerichte') || (t && t <= 10)) ls.push('km');
+      if (t && t <= 15 && RP_FR_RE.test(String(r.title || ''))) ls.push('fr');
+      if (ls.length) more(r, ls);
+    }
+    for (const [rid, ls] of want) { const r = recipeById(rid); if (r && ls.join() !== recLists(r).join()) jobs.push(() => patch('recipes/' + rid, { meal: ls })); }
+    /* alle auf einmal – Firebase schickt sie gesammelt; bricht es ab, macht der nächste Start einfach weiter */
+    const ok = await Promise.all(jobs.map(f => f())); if (!ok.every(Boolean)) { rpWait = Date.now() + 120000; return; }
+    await saveCfg({ packs: { [RPACK]: nowIso() } });
+  } finally { rpBusy = false; }
 }
 
 init();

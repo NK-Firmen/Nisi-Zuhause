@@ -76,7 +76,7 @@ const ACT = {
   finishshop: () => finishShop(),
   weekprev: () => { S.week--; schedule(); },
   weeknext: () => { S.week++; schedule(); },
-  pickmeal: el => openPlanned(el.dataset.d),
+  pickmeal: el => openPlanned(el.dataset.d, el.dataset.slot || 'main'),
   weekshop: el => weekShopSheet(el.dataset.d),
   openrecipe: el => recipeSheet(el.dataset.id, el.dataset.day ? { day: el.dataset.day } : null),
   editstock: el => stockSheet(el.dataset.id),
@@ -102,7 +102,7 @@ function wireStatic() {
   $$('.tabbar button').forEach(b => { b.onclick = () => setTab(b.dataset.tab); });
   $('#fab').onclick = () => {
     if (S.tab === 'heute') taskSheet(null); else if (S.tab === 'kal') eventSheet(null, S.calDay);
-    else if (S.tab === 'essen') { if (S.essen === 'plan') mealSheet(today()); else recipeForm(null); }
+    else if (S.tab === 'essen') { if (S.essen === 'plan') mealSheet(today(), 'main'); else recipeForm(null); }
     else if (S.sub === 'geld') expSheet(null, kontoOf(S.konto) ? { konto: S.konto } : null); else if (S.sub === 'vertraege') conSheet(null); else if (S.sub === 'listen') newListFrom('');
   };
   $('#qa-stock').addEventListener('submit', async ev => { ev.preventDefault(); const i = $('#stock-in'); const v = i.value.trim(); if (!v || S.readOnly) return; i.value = ''; await stockAddText(v); });
@@ -127,6 +127,7 @@ function wireStatic() {
   $$('#essen-seg button').forEach(b => { b.onclick = () => { S.essen = b.dataset.v; setTab('essen'); }; });
   $('#rec-q').addEventListener('input', () => { if (S.tab === 'essen' && S.essen === 'rezepte') renderRecipes(); });
   loadRecFilter();
+  $('#rec-lists').addEventListener('click', ev => { const x = ev.target.closest('[data-l]'); if (!x || x.dataset.l === curList()) return; S.recList = x.dataset.l; S.recCat = ''; saveRecFilter(); renderRecipes(); });
   $('#rec-cats').addEventListener('click', ev => { const x = ev.target.closest('[data-cat]'); if (!x) return; const c = x.dataset.cat; S.recCat = c && S.recCat !== c ? c : ''; saveRecFilter(); renderRecipes(); });
   $('#f-have').onclick = () => { S.haveOn = !S.haveOn; saveRecFilter(); renderRecipes(); if (S.haveOn && !S.have.length) $('#have-in').focus(); };
   $('#f-rnd').onclick = () => { S.recRnd = !S.recRnd; if (S.recRnd) S.recSeed = newRecSeed(); saveRecFilter(); renderRecipes(); };

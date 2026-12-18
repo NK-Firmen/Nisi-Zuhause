@@ -6,6 +6,7 @@ function renderAll() {
   renderTopNote();
   if (S.avail !== 'ok') return;
   runStanding();
+  runRecipePack();
   if (S.tab === 'heute') renderHeute();
   else if (S.tab === 'kal') renderKal();
   else if (S.tab === 'einkauf') renderShop();
@@ -36,7 +37,7 @@ function renderBand() {
   $('#hello').textContent = titles[S.sub || S.tab] || 'Unser Zuhause';
   let sub = fmtLong(today());
   if (S.tab === 'einkauf') { const n = S.shop.filter(x => !x.k).length; sub = n ? `${n} ${n === 1 ? 'Sache' : 'Sachen'} auf der Liste` : 'Die Liste ist leer'; }
-  if (S.tab === 'essen') { const m = S.meals.find(x => x.day === today()); sub = m && m.title ? `Heute gibt's: ${m.title}` : 'Heute ist noch nichts geplant'; }
+  if (S.tab === 'essen') { const m = mealOf(today()); sub = m && m.title ? `Heute gibt's: ${m.title}` : 'Heute ist noch nichts geplant'; }
   if (S.tab === 'mehr' && S.avail === 'ok') sub = mehrSub();
   $('#subline').textContent = sub;
   $('#prog').hidden = S.tab !== 'heute';
@@ -171,7 +172,7 @@ function calItems(from, to) {
     }
   }
   for (const p of wasteDates()) if (p[0] >= from && p[0] <= to) out.push({ day: p[0], time: null, title: WASTE[p[1]].name, kind: 'waste', c: WASTE[p[1]].color, src: 'Müllabfuhr', wt: p[1], id: `w:${p[0]}:${p[1]}` });
-  for (const m of S.meals) if (m.day >= from && m.day <= to && m.title) out.push({ day: m.day, time: null, title: 'Essen: ' + m.title, kind: 'meal', c: 'var(--orange)', src: 'Essensplan', id: m.day });
+  for (const m of S.meals) if (slotOf(m) === 'main' && m.day >= from && m.day <= to && m.title) out.push({ day: m.day, time: null, title: 'Essen: ' + m.title, kind: 'meal', c: 'var(--orange)', src: 'Essensplan', id: m.day });
   for (const d of deadlineList()) if (d.date >= from && d.date <= to) out.push({ day: d.date, time: null, title: d.kind === 'con' ? `Kündigungsfrist: ${d.name}` : d.title, kind: 'frist', c: '#7A5CB8', src: d.src, id: d.id });
   return out;
 }
@@ -197,7 +198,7 @@ function syncLine() {
     const home = !g.home && st.ok ? '<br><small>Kalender „Zuhause“ noch nicht gefunden – leg ihn in Google an und teile ihn mit Isabell.</small>' : '';
     return `<div class="syncline"><span>${info}${err ? `<br><span class="err">${esc(err)}</span>` : ''}${home}</span>${btn}</div>`;
   }
-  return st.at ? `<div class="syncline"><span>Termine aus Google: Stand ${esc(when)}<br><small>Den Abgleich übernimmt ${esc(memberName('niklas'))}s Planer.</small></span></div>` : '';
+  return st.at ? `<div class="syncline"><span>Termine aus Google: Stand ${esc(when)}<br><small>Den Abgleich übernimmt ${esc(genOf(memberName('niklas')))} Planer.</small></span></div>` : '';
 }
 function renderKal() {
   const t0 = today();
@@ -283,14 +284,26 @@ function renderEssen() {
   $('#essen-search').hidden = S.essen !== 'rezepte';
   if (S.essen === 'plan') renderWeek(); else renderRecipes();
 }
-const mealOf = d => S.meals.find(m => m.day === d) || null;
+/* Wochenplan: je Tag Frühstück, Kleine Mahlzeit und Hauptgericht. Das Hauptgericht liegt wie bisher unter meals/<Tag>,
+   die anderen unter meals/<Tag>_fr bzw. meals/<Tag>_km mit Feld slot */
+const MSLOTS = [['fr', 'Frühstück'], ['km', 'Kleine Mahlzeit'], ['main', 'Hauptgericht']];
+const slotOf = m => (m && (m.slot === 'fr' || m.slot === 'km') ? m.slot : 'main');
+const slotLabel = s => (MSLOTS.find(x => x[0] === s) || MSLOTS[2])[1];
+const mealKey = (d, slot) => (slot === 'fr' || slot === 'km' ? `${d}_${slot}` : d);
+const mealOf = (d, slot) => S.meals.find(m => m.day === d && slotOf(m) === (slot || 'main')) || null;
+/* neues Dokument für einen Slot; beim Hauptgericht ohne Feld slot wie bisher */
+const mealDoc = (d, slot, o) => Object.assign({ day: d }, slot === 'fr' || slot === 'km' ? { slot } : {}, o);
 function renderWeek() {
   const ws = addDays(startOfWeek(today()), S.week * 7);
   const label = S.week === 0 ? 'Diese Woche' : S.week === 1 ? 'Nächste Woche' : S.week === -1 ? 'Letzte Woche' : `${fmtShort(ws)} – ${fmtShort(addDays(ws, 6))}`;
   let h = `<div class="calhead"><button type="button" class="iconbtn alt" data-act="weekprev" aria-label="Vorige Woche">${ICON.left}</button><h3>${esc(label)}</h3><button type="button" class="iconbtn alt" data-act="weeknext" aria-label="Nächste Woche">${ICON.right}</button></div><div class="list">`;
   for (let i = 0; i < 7; i++) {
-    const d = addDays(ws, i); const m = mealOf(d); const dd = parseD(d);
-    h += `<button type="button" class="weekrow${d === today() ? ' today' : ''}" data-act="pickmeal" data-d="${d}"><span class="d">${WDS[dow(d)]}<small>${dd.getDate()}.${dd.getMonth() + 1}.</small></span><span class="m${m && m.title ? '' : ' empty'}">${m && m.title ? esc(m.title) + (m.rid && m.serv ? `<small> · ${m.serv} Portionen${m.listed ? ' · auf der Liste' : ''}</small>` : '') : 'Noch nichts geplant'}</span>${ICON.right}</button>`;
+    const d = addDays(ws, i); const dd = parseD(d);
+    h += `<div class="wday${d === today() ? ' today' : ''}"><div class="d">${WDS[dow(d)]}<small>${dd.getDate()}.${dd.getMonth() + 1}.</small></div><div class="wslots">${MSLOTS.map(([sl, lab]) => {
+      const m = mealOf(d, sl);
+      const more = m && m.rid && m.serv ? `<small> · ${m.serv} Portionen${m.listed ? ' · auf der Liste' : ''}</small>` : '';
+      return `<button type="button" class="wslot ws-${sl}" data-act="pickmeal" data-d="${d}" data-slot="${sl}" aria-label="${esc(lab)} am ${esc(fmtLong(d))}: ${m && m.title ? esc(m.title) : 'noch nichts geplant'}"><span class="sl">${esc(lab)}</span><span class="m${m && m.title ? '' : ' empty'}">${m && m.title ? esc(m.title) + more : 'Noch nichts geplant'}</span>${ICON.right}</button>`;
+    }).join('')}</div></div>`;
   }
   h += '</div>';
   const withR = S.meals.filter(m => m.day >= ws && m.day <= addDays(ws, 6) && m.rid && recipeById(m.rid));

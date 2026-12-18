@@ -556,3 +556,21 @@ body.toasting .fab{transform:translateY(-64px)}
 .kdel{margin-top:14px}
 .kdel p{margin:0 0 10px}
 .kdel .btn{width:100%}
+/* Wochenplan mit drei Mahlzeiten */
+.wday{display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px;background:var(--card);border-radius:16px;padding:8px 8px 8px 12px;box-shadow:var(--shadow);border:2px solid transparent}
+.wday.today{border-color:var(--orange)}
+.wday .d{font-weight:900;line-height:1.15;font-size:17px;padding-top:7px}
+.wday .d small{display:block;color:var(--muted);font-weight:700;font-size:13px}
+.wslots{display:grid;gap:4px;min-width:0}
+.wslot{--c:var(--orange);display:grid;grid-template-columns:minmax(0,1fr) 18px;column-gap:8px;align-items:center;width:100%;min-height:46px;padding:5px 8px 5px 10px;border:0;border-left:4px solid var(--c);border-radius:10px;background:var(--card2);text-align:left;color:var(--ink)}
+.wslot.ws-fr{--c:#E0A526}
+.wslot.ws-km{--c:var(--teal2)}
+.wslot .sl{grid-column:1;font-size:12px;font-weight:800;color:var(--muted);line-height:1.2}
+.wslot .m{grid-column:1;font-weight:800;line-height:1.25;font-size:15px}
+.wslot .m small{color:var(--muted);font-weight:700}
+.wslot .m.empty{color:var(--muted);font-weight:600;font-size:14px;text-align:left;padding:0;margin:0;border:0;background:none}
+.wslot svg{grid-column:2;grid-row:1 / span 2;width:18px;height:18px;color:var(--muted)}
+.reclists{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:2px 0 10px}
+.reclists button{padding:0 4px;font-size:14px;line-height:1.15}
+.wizslot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 12px}
+.wizslot button{padding:0 4px;font-size:14px;line-height:1.15}

@@ -50,7 +50,8 @@ function detectCat(name) {
   return 'sonst';
 }
 const STAPLES = ['salz', 'pfeffer', 'öl', 'olivenöl', 'sonnenblumenöl', 'rapsöl', 'zucker', 'mehl', 'wasser', 'essig', 'paprikapulver', 'oregano', 'zimt', 'currypulver', 'kreuzkümmel', 'chilipulver', 'muskat', 'rosmarin', 'thymian', 'backpulver', 'brühe', 'gemüsebrühe'];
-const isStaple = n => { const l = normName(n); return STAPLES.includes(l) || /^(salz|pfeffer)\b/.test(l); };
+/* Proteinpulver hält lange: kommt nicht bei jedem Shake auf die Liste, sondern über den Vorrat */
+const isStaple = n => { const l = normName(n); return STAPLES.includes(l) || /^(salz|pfeffer)\b/.test(l) || /proteinpulver|whey|flexpresso/.test(l); };
 
 /* ---------- Mengen & Zutaten ---------- */
 const UNITMAP = { g: 'g', gr: 'g', gramm: 'g', kg: 'kg', ml: 'ml', l: 'l', liter: 'l', el: 'EL', tl: 'TL', prise: 'Prise', prisen: 'Prise', stk: 'Stk.', 'stk.': 'Stk.', stück: 'Stk.', dose: 'Dose', dosen: 'Dose', pck: 'Pck.', 'pck.': 'Pck.', packung: 'Pck.', packungen: 'Pck.', päckchen: 'Pck.', becher: 'Becher', bund: 'Bund', zehe: 'Zehe', zehen: 'Zehe', scheibe: 'Scheibe', scheiben: 'Scheibe', glas: 'Glas', gläser: 'Glas', flasche: 'Flasche', flaschen: 'Flasche', tasse: 'Tasse', tassen: 'Tasse', msp: 'Msp.', 'msp.': 'Msp.', handvoll: 'Handvoll', zweig: 'Zweig', zweige: 'Zweig', kugel: 'Kugel', würfel: 'Würfel', blatt: 'Blatt', blätter: 'Blatt', stange: 'Stange', stangen: 'Stange', kopf: 'Kopf', beutel: 'Beutel', netz: 'Netz' };

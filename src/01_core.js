@@ -59,6 +59,8 @@ const cfg = () => S.cfg || {};
 const goal = () => Object.assign({}, DEF.goal, cfg().goal || {});
 const wasteCfg = () => { const w = cfg().waste || {}; return Object.assign({}, DEF.waste, w, { types: Object.assign({}, DEF.waste.types, w.types || {}) }); };
 const catName = () => ((cfg().cat || {}).name || 'Katzi');
+/* Genitiv: „Niklas’ Planer“, „Isabells Planer“ */
+const genOf = n => (/[sßxz]$/i.test(n) ? n + '’' : n + 's');
 function memberName(k) { const m = (cfg().members || {})[k]; return (m && m.name) || (k === 'niklas' ? 'Niklas' : k === 'isabell' ? 'Isabell' : ''); }
 function localMe() { try { return JSON.parse(localStorage.getItem('uz-me') || '{}'); } catch (e) { return {}; } }
 const myPrefs = () => Object.assign({}, localMe(), S.me || {});

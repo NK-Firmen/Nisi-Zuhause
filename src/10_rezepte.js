@@ -4,8 +4,15 @@ const isTimeTag = t => /^\d+\s*Min\.?$/.test(String(t).trim());
 const recTags = r => (r.tags || []).filter(t => !isTimeTag(t) && t !== 'Startrezept');
 /* Kategorien: in r.tags gespeichert, „Schnelle Küche“ ergibt sich aus der Zeit */
 const RCAT_FAST = 'Schnelle Küche';
-const RCATS = [RCAT_FAST, 'Fertiggerichte', 'Airfryer', 'Meal Prep', 'Suppen', 'Salate', 'Gesund', 'Fitness', 'Vegetarisch', 'Fisch', 'Pasta', 'Ofen & Aufläufe', 'Hausmannskost', 'Asiatisch'];
-const RCAT_ALIAS = { 'schnelle küche': RCAT_FAST, fertiggericht: 'Fertiggerichte', fertiggerichte: 'Fertiggerichte', 'tk-gerichte': 'Fertiggerichte', 'meal prep': 'Meal Prep', mealprep: 'Meal Prep', 'meal-prep': 'Meal Prep', prep: 'Meal Prep', preppen: 'Meal Prep', vorkochen: 'Meal Prep', 'zum vorkochen': 'Meal Prep', einfrieren: 'Meal Prep', suppe: 'Suppen', suppen: 'Suppen', eintopf: 'Suppen', salat: 'Salate', salate: 'Salate', gesund: 'Gesund', fitness: 'Fitness', airfryer: 'Airfryer', 'air fryer': 'Airfryer', heißluftfritteuse: 'Airfryer', vegetarisch: 'Vegetarisch', veggie: 'Vegetarisch', fisch: 'Fisch', pasta: 'Pasta', nudeln: 'Pasta', 'ofen & aufläufe': 'Ofen & Aufläufe', ofen: 'Ofen & Aufläufe', auflauf: 'Ofen & Aufläufe', aufläufe: 'Ofen & Aufläufe', hausmannskost: 'Hausmannskost', asiatisch: 'Asiatisch' };
+const RCATS = [RCAT_FAST, 'Herzhaft', 'Süß', 'Shakes', 'Fertiggerichte', 'Airfryer', 'Meal Prep', 'Suppen', 'Salate', 'Gesund', 'Fitness', 'Vegetarisch', 'Fisch', 'Pasta', 'Ofen & Aufläufe', 'Hausmannskost', 'Asiatisch'];
+/* Rezeptlisten: Hauptgerichte (alle bisherigen Rezepte), Frühstück, Kleine Mahlzeit; Feld meal am Rezept */
+const RLISTS = [['main', 'Hauptgerichte'], ['fr', 'Frühstück'], ['km', 'Kleine Mahlzeit']];
+const recLists = r => { const l = Array.isArray(r && r.meal) ? r.meal.filter(x => x === 'main' || x === 'fr' || x === 'km') : []; return l.length ? l : ['main']; };
+const inList = (r, l) => recLists(r).includes(l || 'main');
+const curList = () => (S.recList === 'fr' || S.recList === 'km' ? S.recList : 'main');
+/* „5 Min. Arbeit · 15 Min. gesamt“, wenn Ofen oder Airfryer länger laufen; sonst nur die Zeit */
+const recTimeTxt = r => { const t = recTime(r); const w = +(r && r.work) > 0 ? +r.work : null; if (w && t && w < t) return `${w} Min. Arbeit · ${t} Min. gesamt`; return t ? `${t} Min.` : null; };
+const RCAT_ALIAS = { herzhaft: 'Herzhaft', süß: 'Süß', suess: 'Süß', shakes: 'Shakes', shake: 'Shakes', 'schnelle küche': RCAT_FAST, fertiggericht: 'Fertiggerichte', fertiggerichte: 'Fertiggerichte', 'tk-gerichte': 'Fertiggerichte', 'meal prep': 'Meal Prep', mealprep: 'Meal Prep', 'meal-prep': 'Meal Prep', prep: 'Meal Prep', preppen: 'Meal Prep', vorkochen: 'Meal Prep', 'zum vorkochen': 'Meal Prep', einfrieren: 'Meal Prep', suppe: 'Suppen', suppen: 'Suppen', eintopf: 'Suppen', salat: 'Salate', salate: 'Salate', gesund: 'Gesund', fitness: 'Fitness', airfryer: 'Airfryer', 'air fryer': 'Airfryer', heißluftfritteuse: 'Airfryer', vegetarisch: 'Vegetarisch', veggie: 'Vegetarisch', fisch: 'Fisch', pasta: 'Pasta', nudeln: 'Pasta', 'ofen & aufläufe': 'Ofen & Aufläufe', ofen: 'Ofen & Aufläufe', auflauf: 'Ofen & Aufläufe', aufläufe: 'Ofen & Aufläufe', hausmannskost: 'Hausmannskost', asiatisch: 'Asiatisch' };
 const rcatName = t => { const s = String(t || '').trim().replace(/\s+/g, ' ').slice(0, 30); if (!s) return ''; return RCAT_ALIAS[s.toLowerCase()] || s.charAt(0).toUpperCase() + s.slice(1); };
 const isFast = r => { const t = recTime(r); return !!t && t <= 30; };
 const recCats = r => { const out = []; for (const t of recTags(r)) { const c = rcatName(t); if (c && c !== RCAT_FAST && !out.includes(c)) out.push(c); } return out; };
@@ -17,8 +24,9 @@ function allRcats() {
 }
 function renderCatBar() {
   const bar = $('#rec-cats'); if (!bar) return;
-  const cnt = new Map(); const add = c => cnt.set(c, (cnt.get(c) || 0) + 1);
-  for (const r of S.recipes) { if (isFast(r)) add(RCAT_FAST); recCats(r).forEach(add); }
+  const cnt = new Map(); const add = c => cnt.set(c, (cnt.get(c) || 0) + 1); const main = curList() === 'main';
+  /* „Schnelle Küche“ nur bei den Hauptgerichten – Frühstück und Kleine Mahlzeit sind ohnehin schnell */
+  for (const r of S.recipes) { if (!inList(r, curList())) continue; if (main && isFast(r)) add(RCAT_FAST); recCats(r).forEach(add); }
   const cats = allRcats().filter(c => cnt.get(c) || c === S.recCat);
   if (S.recCat && !cats.includes(S.recCat)) cats.push(S.recCat); /* gewählte Kategorie bleibt sichtbar, damit man sie abwählen kann */
   const sl = bar.scrollLeft;
@@ -95,11 +103,11 @@ function haveList() {
   return out;
 }
 const haveActive = () => !!(S.haveOn && haveList().length);
-function saveRecFilter() { try { localStorage.setItem('uz-rezfilter', JSON.stringify({ cat: S.recCat || '', haveOn: !!S.haveOn, have: S.have, rnd: !!S.recRnd, stock: S.stockOn !== false })); } catch (e) { /* egal */ } }
+function saveRecFilter() { try { localStorage.setItem('uz-rezfilter', JSON.stringify({ cat: S.recCat || '', haveOn: !!S.haveOn, have: S.have, rnd: !!S.recRnd, stock: S.stockOn !== false, list: curList() })); } catch (e) { /* egal */ } }
 function loadRecFilter() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('uz-rezfilter') || '{}') || {}; } catch (e) { o = {}; }
   S.recCat = typeof o.cat === 'string' ? o.cat.slice(0, 30) : (o.fast ? RCAT_FAST : ''); S.haveOn = !!o.haveOn; S.have = Array.isArray(o.have) ? o.have.filter(x => typeof x === 'string' && x.trim()).slice(0, 30) : [];
-  S.recRnd = !!o.rnd; S.stockOn = o.stock !== false;
+  S.recRnd = !!o.rnd; S.stockOn = o.stock !== false; S.recList = o.list === 'fr' || o.list === 'km' ? o.list : 'main';
 }
 /* Zufällige Reihenfolge: fester Schlüssel je Rezept und Mischung. Neue oder gelöschte
    Rezepte bringen die übrige Reihenfolge nicht durcheinander; jedes Öffnen mischt neu. */
@@ -149,7 +157,7 @@ function renderHaveBox() {
 /* ---------- Liste ---------- */
 function recipeCard(r, m) {
   const t = recTime(r);
-  const meta = [`${r.serv || 2} Portionen`, t ? `${t} Min.` : null].concat(recCats(r).slice(0, 3)).filter(Boolean).join(' · ');
+  const meta = [`${r.serv || 2} Portionen`, t ? recTimeTxt(r) : null].concat(recCats(r).slice(0, 3)).filter(Boolean).join(' · ');
   const thumb = r.img && r.img.id
     ? `<button type="button" class="rthumb" data-act="openrecipe" data-id="${esc(r.id)}" tabindex="-1" aria-hidden="true"><img src="${esc(blobUrl(r.img))}" alt="" loading="lazy"></button>`
     : `<a class="rthumb web" href="${esc(webImgUrl(r))}" target="_blank" rel="noopener" aria-label="Fotos von ${esc(r.title)} im Netz ansehen">${ICON.image}<small>Fotos</small></a>`;
@@ -157,9 +165,11 @@ function recipeCard(r, m) {
   return `<div class="rcard2">${thumb}<button type="button" class="rmain" data-act="openrecipe" data-id="${esc(r.id)}"><b>${r.fav ? '★ ' : ''}${esc(r.title)}</b><small>${esc(meta)}</small>${match}</button></div>`;
 }
 function renderRecipes() {
+  $$('#rec-lists button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === curList())));
   renderHaveBox(); renderCatBar(); renderSortChips();
   const q = ($('#rec-q').value || '').trim().toLowerCase();
-  let list = S.recipes.filter(r => (!q || String(r.title).toLowerCase().includes(q) || (r.ing || []).some(i => String(i.n).toLowerCase().includes(q)))
+  const base = S.recipes.filter(r => inList(r, curList()));
+  let list = base.filter(r => (!q || String(r.title).toLowerCase().includes(q) || (r.ing || []).some(i => String(i.n).toLowerCase().includes(q)))
     && (!S.recCat || inRcat(r, S.recCat)));
   /* Zufällig: ganz gemischt, auch Favoriten. Sonst Favoriten zuerst, dann A–Z. */
   const keys = S.recRnd ? new Map(list.map(r => [r.id, rndKey(r.id)])) : null;
@@ -171,9 +181,9 @@ function renderRecipes() {
       .sort((a, b) => a.m.w - b.m.w || b.m.used.length - a.m.used.length || order(a.r, b.r));
   } else rows = list.sort(order).map(r => ({ r, m: null }));
   const n = rows.length;
-  const info = (q || S.recCat || haveActive()) && S.recipes.length
+  const info = (q || S.recCat || haveActive()) && base.length
     ? `<p class="hint rres">${n === 1 ? '1 Rezept passt' : `${n} Rezepte passen`}${haveActive() ? ' – oben steht, was am wenigsten fehlt' : ''}.</p>` : '';
-  const emptyTxt = !S.recipes.length ? 'Noch keine Rezepte.' : haveActive() ? 'Kein Rezept passt zu diesen Zutaten. Nehmt eine Zutat raus oder probiert eine andere.' : S.recCat && !q ? 'In dieser Kategorie ist noch kein Rezept.' : 'Kein Rezept gefunden.';
+  const emptyTxt = !base.length ? (curList() === 'main' ? 'Noch keine Rezepte.' : 'In dieser Liste sind noch keine Rezepte.') : haveActive() ? 'Kein Rezept passt zu diesen Zutaten. Nehmt eine Zutat raus oder probiert eine andere.' : S.recCat && !q ? 'In dieser Kategorie ist noch kein Rezept.' : 'Kein Rezept gefunden.';
   let h = info + (n ? `<div class="list" style="margin-top:8px">${rows.map(x => recipeCard(x.r, x.m)).join('')}</div>` : `<div class="empty">${emptyTxt}</div>`);
   h += '<div class="actions needs-write"><button type="button" class="btn" data-act="newrecipe">' + ICON.plus + ' Neues Rezept</button></div>';
   $('#essen-dyn').innerHTML = h;
